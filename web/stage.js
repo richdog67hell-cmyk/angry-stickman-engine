@@ -98,7 +98,7 @@ function actorPose(sc,a,t){
     breath:Math.sin(t*2.1+a.home)*2.5,blink:((t+a.home*.013)%3.4)<.11,mouth:{open:0,shape:'open'}};
   if(m){p.lean=p.face*(m.run?34:12);p.crouch=Math.abs(Math.sin(p.walk))*9;}
   for(const [t0,d,h] of a.jumps){const k=(t-t0)/d;if(k>0&&k<1)p.lift+=Math.sin(Math.PI*k)*h;if(k>-.35&&k<=0)p.crouch+=34*Math.sin(Math.PI*(1+k/.35));}
-  let heat=0;for(const [rt,rd,level] of a.rage){const q=clamp((t-rt)/.22)*clamp((rt+rd-t)/.32);heat=Math.max(heat,q*level);}\n  p.rage=heat;p.headScale=1+Math.min(.78,heat*.62);p.headRed=heat;p.shake=heat*Math.sin(t*38)*8;\n  const sy=FLOOR-310-p.lift;
+  let heat=0;for(const [rt,rd,level] of a.rage){const q=clamp((t-rt)/.22)*clamp((rt+rd-t)/.32);heat=Math.max(heat,q*level);}\n  p.time=t;p.rage=heat;p.headScale=1+Math.min(.78,heat*.62);p.headRed=heat;p.shake=heat*Math.sin(t*38)*8;\n  const sy=FLOOR-310-p.lift;
   for(const g of a.gestures){
     if(t<g.t0||t>g.t1+.25)continue;
     const w=t<g.tc?ease((t-g.t0)/(g.tc-g.t0)):t>g.t1?1-ease((t-g.t1)/.25):1;
