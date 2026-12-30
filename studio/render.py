@@ -56,7 +56,7 @@ def render(story, wav, out, work, workers=2):
     listing = work / "parts.txt"
     listing.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(wav),
-                    "-c:v", "copy", "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
+                    "-c:v", "copy", "-af", "loudnorm=I=-11:TP=-1:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
                     "-shortest", "-movflags", "+faststart", str(out)], check=True)
     probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)]))
     kinds = {s["codec_type"]: s for s in probe["streams"]}
