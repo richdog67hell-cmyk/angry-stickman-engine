@@ -351,7 +351,7 @@ def draw_prop(d,kind,cx,cy,t,scale=1.0):
             d.rounded_rectangle((xx,yy,xx+125*s,yy+75*s),radius=8,fill=(117,190,125),outline=ink,width=3)
             txt(xx+42*s,yy+10*s,"$",40)
 
-def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
+def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
     # 30 genuinely different editorial compositions, not 30 crops of one image.
     scene=min(29,int(t/max(duration,.1)*30))
     im=Image.new("RGB",(W,H),(255,255,252)); d=ImageDraw.Draw(im)
@@ -397,26 +397,43 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
             d.rounded_rectangle((x-9,y-7,x+ww-8,y+fs+13),radius=8,fill=(255,211,45))
         d.text((x,y),word,font=f,fill=(24,25,26))
         x+=ww
-    # Stage varies its composition each cut. The source hero image is a small evidence insert,
-    # not the entire background repeated with arbitrary zooms.
-    cx=540+int(math.sin(scene*1.3)*85); cy=850
-    kind=(scene*7+sum(ord(c) for c in story["title"][:12]))%10
+    # Topic imagery becomes the actual scene plate; typography and host are composited above it.
+    asset=Image.open(image_paths[scene%len(image_paths)]).convert("RGB")
+    aw,ah=asset.size
+    # A slow, scene-dependent camera move creates a different crop for each visual beat.
+    zoom=1.08+(scene%4)*0.055
+    cw=max(1,int(aw/zoom)); ch=max(1,int(ah/zoom))
+    fx=((scene*29)%100)/100; fy=((scene*47)%100)/100
+    left=int((aw-cw)*fx); top=int((ah-ch)*fy)
+    plate=asset.crop((left,top,left+cw,top+ch)).resize((W,1120),Image.Resampling.LANCZOS)
+    # Alternating editorial treatments: full-bleed cinematic plate, framed photo, and split collage.
     if scene%3==0:
-        draw_prop(d,kind,cx+120,cy-10,t,1.25)
-        draw_character(d,330,850,t,scene%4,.86)
+        plate=plate.filter(ImageFilter.GaussianBlur(0.3))
+        im.paste(plate,(0,300))
+        shade=Image.new("RGBA",(W,1120),(8,12,18,74))
+        im.paste(shade,(0,300),shade)
+        d=ImageDraw.Draw(im)
+        d.text((58,350),"FIELD REPORT / "+str(scene+1).zfill(2),font=font(20,True),fill=(255,255,255))
     elif scene%3==1:
-        draw_prop(d,kind,cx,cy-20,t,1.45)
-        draw_character(d,820,920,t,(scene+1)%4,.68)
+        im.paste(plate,(0,300))
+        d=ImageDraw.Draw(im)
+        d.rounded_rectangle((42,280,W-42,1430),radius=26,outline=(28,29,30),width=4)
     else:
-        # Editorial split stage: large object plus a source image thumbnail as supporting evidence.
-        draw_prop(d,kind,cx,cy-40,t,1.35)
-        draw_character(d,220,930,t,(scene+2)%4,.62)
-        if image_path and Path(image_path).exists():
-            try:
-                src=Image.open(image_path).convert("RGB"); src.thumbnail((260,220))
-                d.rounded_rectangle((690,1120,1000,1380),radius=16,fill=(238,238,232),outline=(35,35,35),width=3)
-                im.paste(src,(705,1135))
-            except Exception: pass
+        # Magazine-like collage with two crops of the same real asset, not generic vector filler.
+        im.paste(plate.resize((W,760),Image.Resampling.LANCZOS),(0,330))
+        detail=asset.crop((int(aw*.18),int(ah*.12),int(aw*.82),int(ah*.88)))
+        detail.thumbnail((460,440))
+        card=Image.new("RGB",(500,480),(255,255,250))
+        card.paste(detail,((500-detail.width)//2,(480-detail.height)//2))
+        im.paste(card,(W-540,900))
+        d=ImageDraw.Draw(im)
+        d.rectangle((W-540,900,W-40,1380),outline=(28,29,30),width=4)
+    # Animated character is staged as a presenter, with a different scale and side on each cut.
+    d=ImageDraw.Draw(im)
+    if scene%2==0:
+        draw_character(d,190,1010,t,scene%4,.62)
+    else:
+        draw_character(d,875,1010,t,(scene+1)%4,.62)
     # Rotating hand-lettered scene tag gives each cut a readable editorial beat.
     tags=["THE CLAIM","THE MACHINE","THE RECEIPT","THE CATCH","THE TEST","THE MONEY","THE DETAIL","THE RISK","THE RESULT","THE REALITY"]
     tag=tags[scene%len(tags)]
@@ -427,26 +444,57 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
     d.line((54,1770,54+int((W-108)*t/max(duration,.1)),1770),fill=(255,196,36),width=8)
     im.save(frames/("%06d.png"%n))
 
-def download_story_image(story,slug):
-    candidates=[]
-    for key in ("image","image_url"):
-        if story.get(key): candidates.append(story[key])
+def download_story_assets(story,slug):
+    """Collect a small, topic-specific visual library from the article and Wikimedia Commons."""
+    assets=[]; credits=[]
+    def save(url,credit):
+        if len(assets)>=8 or not url: return
+        try:
+            r=requests.get(url,timeout=18,headers={"User-Agent":"AngryStickmanExplainer/1.0 (visual research)"})
+            if not r.ok or not r.headers.get("content-type","").startswith("image/") or len(r.content)<18000: return
+            p=OUT/(slug+"_visual_"+str(len(assets)+1)+".jpg")
+            p.write_bytes(r.content)
+            im=Image.open(p); im.verify()
+            im=Image.open(p)
+            if im.width<500 or im.height<300: p.unlink(missing_ok=True); return
+            assets.append(p); credits.append(credit)
+        except Exception as ex:
+            print("ASSET_WARNING",str(ex)[:120])
+    # The article's own lead image is the primary evidence image.
     try:
-        page=requests.get(story["link"],timeout=15,headers={"User-Agent":"Mozilla/5.0"})
+        page=requests.get(story["link"],timeout=18,headers={"User-Agent":"Mozilla/5.0"})
         if page.ok:
             m=re.search(r"""<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)""",page.text,re.I)
             if not m: m=re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image""",page.text,re.I)
-            if m: candidates.insert(0,html.unescape(m.group(1)))
+            if m: save(html.unescape(m.group(1)), "Article lead image: "+story["link"])
     except Exception as ex: print("IMAGE_PAGE_WARNING",str(ex)[:150])
-    for url in candidates:
-        try:
-            r=requests.get(url,timeout=20,headers={"User-Agent":"Mozilla/5.0"})
-            if r.ok and r.headers.get("content-type","").startswith("image/") and len(r.content)>12000:
-                p=OUT/(slug+"_story.jpg"); p.write_bytes(r.content)
-                Image.open(p).verify()
-                return p
-        except Exception as ex: print("IMAGE_WARNING",str(ex)[:150])
-    raise RuntimeError("Could not retrieve a genuine article image; refusing to substitute generic stock graphics.")
+    # Add genuinely topic-related visual references, not arbitrary stock icons.
+    terms=re.findall(r"[A-Za-z0-9]{3,}",story["title"])
+    stop={"this","that","with","from","into","what","when","could","would","about","after","before","their","there","they","have","your","will","than"}
+    query=" ".join(x for x in terms if x.lower() not in stop)[:110]
+    try:
+        api=requests.get("https://commons.wikimedia.org/w/api.php",params={
+            "action":"query","generator":"search","gsrsearch":query,"gsrnamespace":6,
+            "gsrlimit":24,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400,
+            "format":"json"
+        },timeout=20,headers={"User-Agent":"AngryStickmanExplainer/1.0 (topic visual retrieval)"})
+        data=api.json()
+        pages=list(data.get("query",{}).get("pages",{}).values())
+        for item in pages:
+            info=(item.get("imageinfo") or [{}])[0]
+            url=info.get("thumburl") or info.get("url")
+            meta=info.get("extmetadata") or {}
+            artist=clean(meta.get("Artist",{}).get("value","Wikimedia contributor"))
+            license_name=clean(meta.get("LicenseShortName",{}).get("value","License not stated"))
+            source=info.get("descriptionurl","")
+            if url: save(url,f"Wikimedia Commons: {item.get('title','')}; {artist}; {license_name}; {source}")
+            if len(assets)>=8: break
+    except Exception as ex: print("COMMONS_WARNING",str(ex)[:180])
+    if not assets: raise RuntimeError("No usable topic-specific visual assets could be retrieved.")
+    (OUT/(slug+"_visual_credits.txt")).write_text("\n".join(credits),encoding="utf-8")
+    print("VISUAL_ASSETS="+str(len(assets)))
+    return assets
+
 
 def estimate_word_times(script,duration):
     words=re.findall(r"\S+",script)
@@ -464,13 +512,13 @@ def main():
     wav=OUT/(slug+".wav"); mp4=OUT/(slug+".mp4"); frames=OUT/(slug+"_frames"); frames.mkdir()
     piper_voice(script,wav)
     duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(wav)],text=True).strip())+.3
-    image_path=download_story_image(story,slug)
+    image_paths=download_story_assets(story,slug)
     word_times=estimate_word_times(script,duration)
     weights=[max(1,len(x[1].split())) for x in beats]; total=sum(weights); timings=[]; cur=0
     for (_,line),weight in zip(beats,weights):
         end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
-        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_path,word_times)
+        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_paths,word_times)
     # Rhythmic original electronic bed: sub pulse, kick-like thump and filtered noise hats.
     # It is deliberately ducked under narration; no flat continuous test-tone drone.
     music=OUT/(slug+"_bed.wav")
@@ -493,6 +541,6 @@ def main():
     if not any(x.get("codec_type")=="audio" for x in streams): raise RuntimeError("Rendered video has no audio")
     (OUT/(slug+".txt")).write_text("SOURCE: "+story["link"]+"\nTITLE: "+story["title"]+"\nPUBLISHED: "+story["published"]+"\n\nSCRIPT:\n"+script,encoding="utf-8")
     for p in frames.glob("*.png"): p.unlink()
-    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True); image_path.unlink(missing_ok=True)
+    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True); for asset in image_paths: asset.unlink(missing_ok=True)
     print("VIDEO_CREATED="+str(mp4)); print("SOURCE="+story["link"]); print("DURATION_SECONDS="+str(round(duration,1)))
 if __name__=="__main__": main()
