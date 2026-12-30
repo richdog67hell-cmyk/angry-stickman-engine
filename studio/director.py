@@ -35,21 +35,27 @@ def call(cfg, contents):
         raise RuntimeError("GEMINI_API_KEY is not set. Get a free key at https://aistudio.google.com/apikey")
     errors = []
     for model in cfg["models"]:
-        for attempt in range(2):
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                              headers={"x-goog-api-key": key}, timeout=180,
-                              json={"contents": contents, "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}})
-            if r.ok:
-                try:
-                    text = "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
-                    return json.loads(text)
-                except Exception as e:
-                    errors.append(f"{model}: unreadable reply ({e})"); continue
-            errors.append(f"{model}: HTTP {r.status_code}")
-            if r.status_code not in (429, 500, 503):
-                break
-            time.sleep(20)
-    raise RuntimeError("No model produced a storyboard: " + "; ".join(errors))
+        for attempt in range(3):
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": key}, timeout=(20, 300),
+                    json={"contents": contents, "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}})
+                if r.ok:
+                    try:
+                        text = "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
+                        return json.loads(text)
+                    except (ValueError, KeyError, IndexError, TypeError) as e:
+                        errors.append(f"{model}: unreadable reply ({e})")
+                else:
+                    errors.append(f"{model}: HTTP {r.status_code}: {r.text[:300]}")
+                    if r.status_code not in (408, 429, 500, 502, 503, 504):
+                        break
+            except requests.exceptions.RequestException as e:
+                errors.append(f"{model}: {type(e).__name__}: {e}")
+            if attempt < 2:
+                time.sleep(15 * (attempt + 1))
+    raise RuntimeError("Gemini failed after retries across configured models: " + "; ".join(errors))
 
 def direct(cfg, story):
     prompt = GUIDE % {"sets": schema.SETS, "props": schema.PROPS, "emotions": schema.EMOTIONS,
