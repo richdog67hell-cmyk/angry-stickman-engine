@@ -541,6 +541,7 @@ def main():
     if not any(x.get("codec_type")=="audio" for x in streams): raise RuntimeError("Rendered video has no audio")
     (OUT/(slug+".txt")).write_text("SOURCE: "+story["link"]+"\nTITLE: "+story["title"]+"\nPUBLISHED: "+story["published"]+"\n\nSCRIPT:\n"+script,encoding="utf-8")
     for p in frames.glob("*.png"): p.unlink()
-    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True); for asset in image_paths: asset.unlink(missing_ok=True)
+    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True)
+    for asset in image_paths: asset.unlink(missing_ok=True)
     print("VIDEO_CREATED="+str(mp4)); print("SOURCE="+story["link"]); print("DURATION_SECONDS="+str(round(duration,1)))
 if __name__=="__main__": main()
