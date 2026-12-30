@@ -99,6 +99,9 @@ def validate(board, source=None, strict=True, require_profanity=False):
         actors = {a.get("id") for a in sc["actors"]}
         props = {p.get("id") for p in sc["props"]}
         for b in sc["beats"]:
+            if b.get("do") in ("facepalm", "shrug"):
+                b["emotion"] = b["do"]
+                b["do"] = "react"
             v = b.get("do"); verbs.add(v); total_beats += 1
             if v not in ACTOR_VERBS + TARGET_VERBS + PAIR_VERBS:
                 bad(f"unknown verb {v}")
