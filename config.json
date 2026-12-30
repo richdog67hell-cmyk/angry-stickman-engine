@@ -18,5 +18,9 @@
     "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     "https://www.technologyreview.com/feed/",
     "https://feeds.arstechnica.com/arstechnica/technology-lab"
-  ]
+  ],
+  "tts_provider": "gemini",
+  "gemini_tts_model": "gemini-3.8-flash-tts",
+  "gemini_tts_voice": "Fenrir",
+  "tts_fallback": true
 }
