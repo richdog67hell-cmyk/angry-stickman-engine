@@ -96,31 +96,13 @@ def piper_voice(script,wav):
     if proc.returncode: raise RuntimeError("Piper TTS failed: "+proc.stderr[-1200:])
 
 def draw_bg(d,scene,t):
-    # Cinematic vertical gradient, subtle grain-like geometry, moving light sweeps.
-    palettes=[((8,12,22),(24,38,63)),((18,9,28),(58,22,61)),((5,24,31),(13,62,70)),
-              ((28,13,12),(76,35,25)),((9,17,28),(28,45,68)),((26,10,18),(78,26,39)),((8,25,22),(24,68,49))]
-    a,b=palettes[scene%len(palettes)]
-    for y in range(0,H,4):
-        k=y/H; col=tuple(int(a[i]*(1-k)+b[i]*k) for i in range(3))
-        d.rectangle((0,y,W,y+4),fill=col)
-    # Large soft-focus graphic rings and diagonal light bands.
-    ox=int((t*52)%(W+500))-250
-    for i in range(4):
-        r=210+i*145
-        d.ellipse((ox-r,330-r,ox+r,330+r),outline=(44,77,105),width=3)
-    for i in range(8):
-        xx=(i*190+int(t*90))%(W+220)-110
-        d.line((xx,220,xx-260,H),fill=(22,42,61),width=3)
-    # Fine HUD grid restricted to the outer edges.
-    for x in range(35,W,90): d.line((x,240,x,H-250),fill=(31,48,64),width=1)
-    for y in range(260,H-250,90): d.line((30,y,W-30,y),fill=(31,48,64),width=1)
-    # Animated particles.
-    for i in range(34):
-        px=int((i*173+t*(28+i%4*12))%(W+40))-20
-        py=int((i*251+t*(12+i%3*7))%(H+40))-20
-        rr=2+(i%3)
-        d.ellipse((px-rr,py-rr,px+rr,py+rr),fill=(80,145,180))
-
+    # Clean white editorial canvas; visual interest comes from the story image, not a fake HUD.
+    d.rectangle((0,0,W,H),fill=(250,250,248))
+    d.rectangle((0,0,W,18),fill=INK)
+    d.rectangle((0,18,int(W*(scene+1)/30),26),fill=YELLOW)
+    d.text((54,58),"ANGRY TECH",font=font(34,True),fill=INK)
+    d.text((W-300,68),f"FIELD NOTE  {scene+1:02d}/30",font=font(22,True),fill=(90,95,100))
+    d.line((54,120,W-54,120),fill=(220,222,220),width=2)
 
 def stickman(d,x,y,t,action,scale=1.0):
     # Full articulated rig: shoulders, elbows, wrists, hips, knees and feet.
@@ -251,47 +233,107 @@ def tech_visual(d,scene,t):
         d.text((655,1030),"IMPACT > HYPE",font=font(34,True),fill=INK)
 
 
-def draw_frame(t,duration,story,beats,timings,n,frames):
-    scene=min(6,int(t/max(duration,.1)*7))
-    actions=["shout","point","rant","facepalm","think","point","victory"]
-    action=actions[scene]
-    im=Image.new("RGB",(W,H)); d=ImageDraw.Draw(im); draw_bg(d,scene,t)
-    # Premium broadcast masthead.
-    d.rounded_rectangle((42,42,W-42,205),radius=28,fill=(239,242,239),outline=(255,211,45),width=4)
-    d.text((78,68),"ANGRY TECH",font=font(53,True),fill=INK)
-    d.text((80,137),"FIELD REPORT  /  NO CORPORATE BULLSHIT",font=font(23,True),fill=(73,82,91))
-    d.rounded_rectangle((W-250,82,W-80,164),radius=18,fill=YELLOW)
-    d.text((W-215,102),f"EP. {scene+1:02d}",font=font(28,True),fill=INK)
-    # Scene title ribbon.
-    title=beats[scene][0].upper()
-    d.text((62,270),title,font=font(31,True),fill=YELLOW)
-    d.line((62,322,W-62,322),fill=(76,112,139),width=3)
-    # Dynamic camera framing: push-in during emphasis, lateral drift between beats.
-    push=1.0+0.035*(0.5+0.5*math.sin(t*1.2))
-    cx=int(W/2+math.sin(t*.55)*24); cy=int(H/2+math.cos(t*.43)*20)
-    # Main character changes screen position and scale with the shot.
-    char_x=280 if scene in (0,2,5) else 310
-    char_y=650+int(18*math.sin(t*1.4))
-    if scene in (0,2,5):
-        stickman(d,char_x,char_y,t,action,.78*push); tech_visual(d,scene,t)
+def fit_story_image(path,scene,t):
+    if path and Path(path).exists():
+        src=Image.open(path).convert("RGB")
     else:
-        tech_visual(d,scene,t); stickman(d,char_x,char_y,t,action,.76*push)
-    # Kinetic lower-third caption panel.
-    line=next((txt for a,b,txt in timings if a<=t<b),beats[-1][1])
-    d.rounded_rectangle((42,1280,W-42,1710),radius=32,fill=(7,12,20),outline=(255,211,45),width=4)
-    d.rounded_rectangle((68,1310,330,1362),radius=14,fill=YELLOW)
-    d.text((88,1320),"LIVE BREAKDOWN",font=font(20,True),fill=INK)
-    yy=1400
-    for row in wrap(d,line,font(38,True),W-150)[:5]:
-        d.text((78,yy),row,font=font(38,True),fill=(247,248,245)); yy+=62
-    # Broadcast timeline with active chapter markers.
-    d.rounded_rectangle((55,1785,W-55,1815),radius=14,fill=(49,62,76))
-    d.rounded_rectangle((55,1785,55+int((W-110)*min(1,t/max(duration,.1))),1815),radius=14,fill=YELLOW)
-    for i in range(7):
-        xx=55+int((W-110)*i/6)
-        d.ellipse((xx-7,1793,xx+7,1807),fill=(255,255,255) if i<=scene else (95,110,126))
+        src=Image.new("RGB",(900,900),(232,235,233))
+        q=ImageDraw.Draw(src); q.text((80,400),"STORY VISUAL",font=font(60,True),fill=INK)
+    # 30 distinct editorial crops/zooms from the actual article image.
+    iw,ih=src.size
+    zoom=1.0+(scene%5)*0.055
+    cw=max(1,int(iw/zoom)); ch=max(1,int(ih/zoom))
+    fx=((scene*37)%101)/100; fy=((scene*61)%101)/100
+    left=int((iw-cw)*fx); top=int((ih-ch)*fy)
+    crop=src.crop((left,top,left+cw,top+ch))
+    crop=crop.resize((900,980),Image.Resampling.LANCZOS)
+    return crop
+
+def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
+    scene=min(29,int(t/max(duration,.1)*30))
+    im=Image.new("RGB",(W,H),(250,250,248)); d=ImageDraw.Draw(im)
+    draw_bg(d,scene,t)
+    # Thirty rapid editorial cuts: alternate full image, detail crop, split layout and image-card scale.
+    visual=fit_story_image(image_path,scene,t)
+    if scene%4==0:
+        visual=visual.resize((970,1030),Image.Resampling.LANCZOS)
+        im.paste(visual,(55,180))
+    elif scene%4==1:
+        visual=visual.resize((850,850),Image.Resampling.LANCZOS)
+        im.paste(visual,(115,245))
+    elif scene%4==2:
+        visual=visual.resize((600,760),Image.Resampling.LANCZOS)
+        im.paste(visual,(426,245))
+        d.rounded_rectangle((48,310,400,970),radius=22,fill=(239,241,238))
+        d.text((80,370),"THE STORY",font=font(29,True),fill=(100,105,110))
+        for i,row in enumerate(wrap(d,story["title"],font(39,True),280)[:8]):
+            d.text((80,440+i*62),row,font=font(39,True),fill=INK)
+    else:
+        visual=visual.resize((970,900),Image.Resampling.LANCZOS)
+        im.paste(visual,(55,210))
+    # Tiny source label anchors the image to the story.
+    d.rounded_rectangle((54,1190,W-54,1245),radius=12,fill=(235,237,233))
+    label=story["title"][:64]
+    d.text((72,1203),label,font=font(21,True),fill=INK)
+    # Single-line word-by-word captions. Active word is highlighted in yellow.
+    active_idx=0
+    for i,(a,b,word) in enumerate(word_times):
+        if a<=t<b:
+            active_idx=i; break
+    window=word_times[max(0,active_idx-5):min(len(word_times),active_idx+7)]
+    words=[x[2] for x in window]
+    f=font(48,True)
+    widths=[d.textlength(w+" ",font=f) for w in words]
+    total=sum(widths); scale=min(1.0,(W-100)/max(total,1))
+    f=font(max(30,int(48*scale)),True)
+    widths=[d.textlength(w+" ",font=f) for w in words]
+    x=(W-sum(widths))/2
+    y=1420
+    d.rounded_rectangle((38,1350,W-38,1540),radius=30,fill=(255,255,255),outline=(20,22,24),width=4)
+    for j,(w,ww) in enumerate(zip(words,widths)):
+        idx=max(0,active_idx-5)+j
+        is_active=(idx==active_idx)
+        if is_active:
+            d.rounded_rectangle((x-7,y-5,x+ww-4,y+f.size+12),radius=9,fill=YELLOW)
+        d.text((x,y),w,font=f,fill=INK)
+        x+=ww
+    # Character appears as a recurring host cutout, kept clear of the story image.
+    stickman(d,140,1000,t,["point","rant","think","shout"][scene%4],.43)
+    # Progress marker.
+    d.rounded_rectangle((54,1770,W-54,1782),radius=6,fill=(218,220,217))
+    d.rounded_rectangle((54,1770,54+int((W-108)*t/max(duration,.1)),1782),radius=6,fill=YELLOW)
     im.save(frames/("%06d.png"%n))
 
+def download_story_image(story,slug):
+    candidates=[]
+    for key in ("image","image_url"):
+        if story.get(key): candidates.append(story[key])
+    try:
+        page=requests.get(story["link"],timeout=15,headers={"User-Agent":"Mozilla/5.0"})
+        if page.ok:
+            m=re.search(r'<meta[^>]+(?:property|name)=["\\']og:image["\\'][^>]+content=["\\']([^"\\']+)',page.text,re.I)
+            if not m: m=re.search(r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\']og:image',page.text,re.I)
+            if m: candidates.insert(0,html.unescape(m.group(1)))
+    except Exception as ex: print("IMAGE_PAGE_WARNING",str(ex)[:150])
+    for url in candidates:
+        try:
+            r=requests.get(url,timeout=20,headers={"User-Agent":"Mozilla/5.0"})
+            if r.ok and r.headers.get("content-type","").startswith("image/") and len(r.content)>12000:
+                p=OUT/(slug+"_story.jpg"); p.write_bytes(r.content)
+                Image.open(p).verify()
+                return p
+        except Exception as ex: print("IMAGE_WARNING",str(ex)[:150])
+    raise RuntimeError("Could not retrieve a genuine article image; refusing to substitute generic stock graphics.")
+
+def estimate_word_times(script,duration):
+    words=re.findall(r"\\S+",script)
+    # Approximate spoken duration by syllabic character weight; keeps highlighting moving with narration.
+    weights=[max(1,len(re.sub(r"[^a-zA-Z0-9]","",w))**0.72) for w in words]
+    total=sum(weights); cursor=0.0; out=[]
+    for word,weight in zip(words,weights):
+        end=cursor+duration*weight/total
+        out.append((cursor,end,word)); cursor=end
+    return out
 
 def main():
     story=fetch_story(); beats=make_script(story); script=" ".join(x[1] for x in beats)
@@ -299,11 +341,13 @@ def main():
     wav=OUT/(slug+".wav"); mp4=OUT/(slug+".mp4"); frames=OUT/(slug+"_frames"); frames.mkdir()
     piper_voice(script,wav)
     duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(wav)],text=True).strip())+.3
+    image_path=download_story_image(story,slug)
+    word_times=estimate_word_times(script,duration)
     weights=[max(1,len(x[1].split())) for x in beats]; total=sum(weights); timings=[]; cur=0
     for (_,line),weight in zip(beats,weights):
         end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
-        draw_frame(n/FPS,duration,story,beats,timings,n,frames)
+        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_path,word_times)
     # Rhythmic original electronic bed: sub pulse, kick-like thump and filtered noise hats.
     # It is deliberately ducked under narration; no flat continuous test-tone drone.
     music=OUT/(slug+"_bed.wav")
@@ -326,6 +370,6 @@ def main():
     if not any(x.get("codec_type")=="audio" for x in streams): raise RuntimeError("Rendered video has no audio")
     (OUT/(slug+".txt")).write_text("SOURCE: "+story["link"]+"\nTITLE: "+story["title"]+"\nPUBLISHED: "+story["published"]+"\n\nSCRIPT:\n"+script,encoding="utf-8")
     for p in frames.glob("*.png"): p.unlink()
-    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True)
+    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True); image_path.unlink(missing_ok=True)
     print("VIDEO_CREATED="+str(mp4)); print("SOURCE="+story["link"]); print("DURATION_SECONDS="+str(round(duration,1)))
 if __name__=="__main__": main()
