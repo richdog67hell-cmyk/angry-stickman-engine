@@ -250,59 +250,161 @@ def fit_story_image(path,scene,t):
     crop=crop.resize((900,980),Image.Resampling.LANCZOS)
     return crop
 
+def draw_character(d,cx,cy,t,pose=0,scale=1.0):
+    """Hand-drawn editorial host: bold outline, warm torso, expressive gestures."""
+    s=scale; bob=math.sin(t*5.2)*7*s; x=cx+math.sin(t*1.7)*9*s; y=cy+bob
+    outline=(24,24,24); skin=(244,205,174); shirt=(244,145,45)
+    # soft ground shadow
+    d.ellipse((x-125*s,y+455*s,x+125*s,y+490*s),fill=(225,225,220))
+    # legs, knees and feet
+    hip=(x,y+265*s); step=math.sin(t*3.1)*22*s
+    lk=(x-42*s+step,y+350*s); rk=(x+42*s-step,y+350*s)
+    lf=(x-68*s+step,y+455*s); rf=(x+68*s-step,y+455*s)
+    d.line((hip,lk,lf),fill=outline,width=max(4,int(9*s)),joint="curve")
+    d.line((hip,rk,rf),fill=outline,width=max(4,int(9*s)),joint="curve")
+    d.line((lf[0]-10*s,lf[1],lf[0]+35*s,lf[1]),fill=outline,width=max(4,int(9*s)))
+    d.line((rf[0]-10*s,rf[1],rf[0]+35*s,rf[1]),fill=outline,width=max(4,int(9*s)))
+    # torso and neck
+    d.rounded_rectangle((x-55*s,y+75*s,x+55*s,y+280*s),radius=int(35*s),fill=shirt,outline=outline,width=max(4,int(8*s)))
+    d.line((x,y+58*s,x,y+86*s),fill=outline,width=max(4,int(8*s)))
+    # arms change gesture every cut and move continuously
+    sway=math.sin(t*4.5)*18*s
+    poses=[
+      ((x-95*s,y+145*s),(x-135*s,y+250*s),(x+95*s,y+145*s),(x+140*s,y+245*s)),
+      ((x-95*s,y+145*s),(x-160*s,y+75*s),(x+95*s,y+145*s),(x+165*s,y+65*s)),
+      ((x-95*s,y+145*s),(x-160*s,y+220*s),(x+95*s,y+145*s),(x+165*s,y+25*s)),
+      ((x-95*s,y+145*s),(x-145*s,y+45*s),(x+95*s,y+145*s),(x+150*s,y+230*s)),
+    ]
+    le,lh,re,rh=poses[pose%4]
+    lh=(lh[0],lh[1]+sway); rh=(rh[0],rh[1]-sway)
+    for elbow,hand in ((le,lh),(re,rh)):
+        d.line(((x-42*s,y+105*s),elbow,hand),fill=outline,width=max(4,int(10*s)),joint="curve")
+        d.ellipse((hand[0]-9*s,hand[1]-9*s,hand[0]+9*s,hand[1]+9*s),fill=skin,outline=outline,width=max(2,int(3*s)))
+    # head, ears, eyes, brows and mouth
+    d.ellipse((x-66*s,y-62*s,x+66*s,y+70*s),fill=skin,outline=outline,width=max(4,int(8*s)))
+    d.ellipse((x-78*s,y-5*s,x-61*s,y+22*s),fill=skin,outline=outline,width=max(2,int(4*s)))
+    d.ellipse((x+61*s,y-5*s,x+78*s,y+22*s),fill=skin,outline=outline,width=max(2,int(4*s)))
+    look=math.sin(t*1.8)*4*s
+    for ex in (x-27*s,x+27*s):
+        d.ellipse((ex-6*s+look,y+1*s,ex+6*s+look,y+16*s),fill=outline)
+    d.line((x-42*s,y-22*s,x-14*s,y-14*s),fill=outline,width=max(3,int(7*s)))
+    d.line((x+14*s,y-14*s,x+42*s,y-22*s),fill=outline,width=max(3,int(7*s)))
+    mouth=8*s+9*s*(.5+.5*math.sin(t*14))
+    d.arc((x-16*s,y+27*s-mouth/2,x+16*s,y+27*s+mouth/2),0,180,fill=outline,width=max(2,int(4*s)))
+
+def draw_prop(d,kind,cx,cy,t,scale=1.0):
+    """Distinct, topic-neutral editorial props; deliberately varied per cut."""
+    s=scale; k=kind%10; ink=(30,31,32); blue=(58,147,190); orange=(244,145,45); yellow=(255,211,45)
+    def txt(x,y,word,size=24):
+        d.text((x,y),word,font=font(int(size*s),True),fill=ink)
+    if k==0: # phone
+        d.rounded_rectangle((cx-115*s,cy-205*s,cx+115*s,cy+205*s),radius=int(28*s),fill=(38,42,46),outline=ink,width=max(3,int(8*s)))
+        d.rounded_rectangle((cx-94*s,cy-165*s,cx+94*s,cy+155*s),radius=int(12*s),fill=(239,244,242))
+        d.ellipse((cx-12*s,cy+170*s,cx+12*s,cy+194*s),fill=(210,210,210))
+        for i in range(3): d.rounded_rectangle((cx-65*s,cy-115*s+i*75*s,cx+65*s,cy-75*s+i*75*s),radius=8,fill=[blue,orange,yellow][i])
+    elif k==1: # chip
+        d.rounded_rectangle((cx-145*s,cy-145*s,cx+145*s,cy+145*s),radius=int(28*s),fill=(45,54,64),outline=ink,width=max(3,int(8*s)))
+        d.rounded_rectangle((cx-92*s,cy-92*s,cx+92*s,cy+92*s),radius=int(15*s),fill=yellow,outline=ink,width=max(3,int(6*s)))
+        txt(cx-65*s,cy-20*s,"AI",52)
+        for i in range(6):
+            q=-110*s+i*44*s
+            d.line((cx+q,cy-190*s,cx+q,cy-145*s),fill=ink,width=max(3,int(7*s)))
+            d.line((cx+q,cy+145*s,cx+q,cy+190*s),fill=ink,width=max(3,int(7*s)))
+    elif k==2: # cloud
+        d.ellipse((cx-160*s,cy-55*s,cx+5*s,cy+105*s),fill=(220,237,244),outline=ink,width=max(3,int(7*s)))
+        d.ellipse((cx-65*s,cy-145*s,cx+100*s,cy+85*s),fill=(220,237,244),outline=ink,width=max(3,int(7*s)))
+        d.ellipse((cx+20*s,cy-65*s,cx+170*s,cy+100*s),fill=(220,237,244),outline=ink,width=max(3,int(7*s)))
+        d.rectangle((cx-80*s,cy+20*s,cx+90*s,cy+85*s),fill=(220,237,244))
+        txt(cx-60*s,cy-5*s,"CLOUD",25)
+    elif k==3: # server rack
+        d.rounded_rectangle((cx-115*s,cy-220*s,cx+115*s,cy+220*s),radius=18,fill=(50,57,65),outline=ink,width=max(3,int(8*s)))
+        for i in range(4):
+            yy=cy-175*s+i*100*s
+            d.rounded_rectangle((cx-82*s,yy,cx+82*s,yy+72*s),radius=9,fill=(225,232,230),outline=ink,width=3)
+            for j in range(3): d.ellipse((cx-55*s+j*48*s,yy+25*s,cx-40*s+j*48*s,yy+40*s),fill=blue if j==0 else orange)
+    elif k==4: # document
+        d.polygon([(cx-125*s,cy-190*s),(cx+65*s,cy-190*s),(cx+130*s,cy-125*s),(cx+130*s,cy+190*s),(cx-125*s,cy+190*s)],fill=(255,255,250),outline=ink)
+        d.line((cx+65*s,cy-190*s,cx+65*s,cy-125*s,cx+130*s,cy-125*s),fill=ink,width=5)
+        for i in range(5): d.line((cx-75*s,cy-75*s+i*48*s,cx+75*s,cy-75*s+i*48*s),fill=blue,width=max(3,int(7*s)))
+    elif k==5: # warning
+        d.polygon([(cx,cy-185*s),(cx+190*s,cy+155*s),(cx-190*s,cy+155*s)],fill=yellow,outline=ink)
+        d.line((cx,cy-80*s,cx,cy+45*s),fill=ink,width=max(6,int(17*s)))
+        d.ellipse((cx-10*s,cy+75*s,cx+10*s,cy+95*s),fill=ink)
+    elif k==6: # magnifier
+        d.ellipse((cx-145*s,cy-175*s,cx+105*s,cy+75*s),outline=blue,width=max(10,int(24*s)))
+        d.line((cx+65*s,cy+45*s,cx+190*s,cy+185*s),fill=ink,width=max(12,int(32*s)))
+        txt(cx-75*s,cy-65*s,"?",95)
+    elif k==7: # bar chart
+        d.line((cx-180*s,cy+170*s,cx+180*s,cy+170*s),fill=ink,width=7)
+        for i,h in enumerate((145,240,95,310)):
+            xx=cx-145*s+i*90*s
+            d.rounded_rectangle((xx,cy+160*s-h*s,xx+58*s,cy+160*s),radius=8,fill=(blue,orange,yellow,blue)[i],outline=ink,width=3)
+    elif k==8: # robot head
+        d.rounded_rectangle((cx-155*s,cy-135*s,cx+155*s,cy+135*s),radius=38,fill=(226,235,235),outline=ink,width=max(3,int(8*s)))
+        for ex in (cx-65*s,cx+65*s): d.ellipse((ex-20*s,cy-35*s,ex+20*s,cy+5*s),fill=blue,outline=ink,width=3)
+        d.arc((cx-65*s,cy+5*s,cx+65*s,cy+95*s),0,180,fill=ink,width=7)
+        d.line((cx,cy-135*s,cx,cy-195*s),fill=ink,width=7)
+        d.ellipse((cx-18*s,cy-215*s,cx+18*s,cy-180*s),fill=orange,outline=ink,width=3)
+    else: # money / value
+        for i in range(4):
+            xx=cx-160*s+i*75*s; yy=cy-45*s+(i%2)*35*s
+            d.rounded_rectangle((xx,yy,xx+125*s,yy+75*s),radius=8,fill=(117,190,125),outline=ink,width=3)
+            txt(xx+42*s,yy+10*s,"$",40)
+
 def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
+    # 30 genuinely different editorial compositions, not 30 crops of one image.
     scene=min(29,int(t/max(duration,.1)*30))
-    im=Image.new("RGB",(W,H),(250,250,248)); d=ImageDraw.Draw(im)
-    draw_bg(d,scene,t)
-    # Thirty rapid editorial cuts: alternate full image, detail crop, split layout and image-card scale.
-    visual=fit_story_image(image_path,scene,t)
-    if scene%4==0:
-        visual=visual.resize((970,1030),Image.Resampling.LANCZOS)
-        im.paste(visual,(55,180))
-    elif scene%4==1:
-        visual=visual.resize((850,850),Image.Resampling.LANCZOS)
-        im.paste(visual,(115,245))
-    elif scene%4==2:
-        visual=visual.resize((600,760),Image.Resampling.LANCZOS)
-        im.paste(visual,(426,245))
-        d.rounded_rectangle((48,310,400,970),radius=22,fill=(239,241,238))
-        d.text((80,370),"THE STORY",font=font(29,True),fill=(100,105,110))
-        for i,row in enumerate(wrap(d,story["title"],font(39,True),280)[:8]):
-            d.text((80,440+i*62),row,font=font(39,True),fill=INK)
-    else:
-        visual=visual.resize((970,900),Image.Resampling.LANCZOS)
-        im.paste(visual,(55,210))
-    # Tiny source label anchors the image to the story.
-    d.rounded_rectangle((54,1190,W-54,1245),radius=12,fill=(235,237,233))
-    label=story["title"][:64]
-    d.text((72,1203),label,font=font(21,True),fill=INK)
-    # Single-line word-by-word captions. Active word is highlighted in yellow.
+    im=Image.new("RGB",(W,H),(255,255,252)); d=ImageDraw.Draw(im)
+    # Hand-drawn editorial page with clean white negative space.
+    d.text((54,48),"ANGRY TECH",font=font(27,True),fill=(28,29,30))
+    d.text((W-245,54),f"FIELD NOTE  {scene+1:02d}/30",font=font(18,True),fill=(125,125,120))
+    d.line((54,100,W-54,100),fill=(225,225,220),width=2)
+    # Kinetic one-line caption: fixed safe margins, active spoken word highlighted.
     active_idx=0
     for i,(a,b,word) in enumerate(word_times):
-        if a<=t<b:
-            active_idx=i; break
-    window=word_times[max(0,active_idx-5):min(len(word_times),active_idx+7)]
+        if a<=t<b: active_idx=i; break
+    window=word_times[max(0,active_idx-3):min(len(word_times),active_idx+5)]
     words=[x[2] for x in window]
-    f=font(48,True)
-    widths=[d.textlength(w+" ",font=f) for w in words]
-    total=sum(widths); scale=min(1.0,(W-100)/max(total,1))
-    f=font(max(30,int(48*scale)),True)
-    widths=[d.textlength(w+" ",font=f) for w in words]
-    x=(W-sum(widths))/2
-    y=1420
-    d.rounded_rectangle((38,1350,W-38,1540),radius=30,fill=(255,255,255),outline=(20,22,24),width=4)
+    fs=43
+    while fs>27:
+        f=font(fs,True); total=sum(d.textlength(w+" ",font=f) for w in words)
+        if total<=W-112: break
+        fs-=1
+    f=font(fs,True); widths=[d.textlength(w+" ",font=f) for w in words]
+    x=(W-sum(widths))/2; y=170
     for j,(w,ww) in enumerate(zip(words,widths)):
-        idx=max(0,active_idx-5)+j
-        is_active=(idx==active_idx)
-        if is_active:
-            d.rounded_rectangle((x-7,y-5,x+ww-4,y+f.size+12),radius=9,fill=YELLOW)
-        d.text((x,y),w,font=f,fill=INK)
-        x+=ww
-    # Character appears as a recurring host cutout, kept clear of the story image.
-    stickman(d,140,1000,t,["point","rant","think","shout"][scene%4],.43)
-    # Progress marker.
-    d.rounded_rectangle((54,1770,W-54,1782),radius=6,fill=(218,220,217))
-    d.rounded_rectangle((54,1770,54+int((W-108)*t/max(duration,.1)),1782),radius=6,fill=YELLOW)
+        idx=max(0,active_idx-3)+j
+        if idx==active_idx:
+            d.rounded_rectangle((x-7,y-4,x+ww-5,y+fs+10),radius=8,fill=(255,211,45))
+        d.text((x,y),w,font=f,fill=(25,26,27)); x+=ww
+    # Stage varies its composition each cut. The source hero image is a small evidence insert,
+    # not the entire background repeated with arbitrary zooms.
+    cx=540+int(math.sin(scene*1.3)*85); cy=850
+    kind=(scene*7+sum(ord(c) for c in story["title"][:12]))%10
+    if scene%3==0:
+        draw_prop(d,kind,cx+120,cy-10,t,1.25)
+        draw_character(d,330,850,t,scene%4,.86)
+    elif scene%3==1:
+        draw_prop(d,kind,cx,cy-20,t,1.45)
+        draw_character(d,820,920,t,(scene+1)%4,.68)
+    else:
+        # Editorial split stage: large object plus a source image thumbnail as supporting evidence.
+        draw_prop(d,kind,cx,cy-40,t,1.35)
+        draw_character(d,220,930,t,(scene+2)%4,.62)
+        if image_path and Path(image_path).exists():
+            try:
+                src=Image.open(image_path).convert("RGB"); src.thumbnail((260,220))
+                d.rounded_rectangle((690,1120,1000,1380),radius=16,fill=(238,238,232),outline=(35,35,35),width=3)
+                im.paste(src,(705,1135))
+            except Exception: pass
+    # Rotating hand-lettered scene tag gives each cut a readable editorial beat.
+    tags=["THE CLAIM","THE MACHINE","THE RECEIPT","THE CATCH","THE TEST","THE MONEY","THE DETAIL","THE RISK","THE RESULT","THE REALITY"]
+    tag=tags[scene%len(tags)]
+    d.rounded_rectangle((54,1320,420,1380),radius=12,fill=(255,211,45))
+    d.text((76,1334),tag,font=font(25,True),fill=(25,26,27))
+    # Bottom subtitle context is intentionally absent; one caption system only.
+    d.line((54,1770,W-54,1770),fill=(220,220,215),width=8)
+    d.line((54,1770,54+int((W-108)*t/max(duration,.1)),1770),fill=(255,196,36),width=8)
     im.save(frames/("%06d.png"%n))
 
 def download_story_image(story,slug):
