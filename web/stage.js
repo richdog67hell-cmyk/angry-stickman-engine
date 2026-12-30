@@ -43,7 +43,14 @@ function compile(story){
         a.emotions.push([t,mood]);a.emotions.push([t+dur+.4,a.face||'neutral']);a.gestures.push({t0:t-.15,tc:t+.1,t1:t+dur,kind:e});
         if(e==='shocked'||e==='cheer')a.jumps.push([t,.45,e==='cheer'?90:55]);
         sfx(t,{shocked:'boing',cheer:'ding',facepalm:'thud',angry:'buzz',laugh:'pop'}[e]||'pop');
-      } else if(b.do==='rage'&&a){a.rage.push([t,dur,b.level||1]);a.emotions.push([t,'angry']);sfx(t,'buzz');\n      } else if(b.do==='scream'&&a){a.rage.push([t,dur,b.level||1.25]);a.emotions.push([t,'angry']);a.gestures.push({t0:t-.12,tc:t,t1:t+dur,kind:'angry'});a.jumps.push([t,.5,35]);sfx(t,'boing');\n      } else if(b.do==='headgrow'&&a){a.rage.push([t,dur,b.level||1.4]);a.emotions.push([t,'angry']);sfx(t,'riser');\n      } else if(b.do==='steam'&&a){a.rage.push([t,dur,b.level||1]);sfx(t,'buzz');\n      } else if(b.do==='eye_pop'&&a){a.rage.push([t,dur,b.level||1.15]);a.emotions.push([t,'shocked']);sfx(t,'boing');\n      } else if(b.do==='shake'&&a){a.rage.push([t,dur,b.level||.8]);a.gestures.push({t0:t-.1,tc:t,t1:t+dur,kind:'angry'});sfx(t,'buzz');\n      } else if(b.do==='jump'&&a){a.jumps.push([t,.55,130]);sfx(t,'boing');
+      } else if(b.do==='rage'&&a){a.rage.push([t,dur,b.level||1]);a.emotions.push([t,'angry']);sfx(t,'buzz');
+      } else if(b.do==='scream'&&a){a.rage.push([t,dur,b.level||1.25]);a.emotions.push([t,'angry']);a.gestures.push({t0:t-.12,tc:t,t1:t+dur,kind:'angry'});a.jumps.push([t,.5,35]);sfx(t,'boing');
+      } else if(b.do==='headgrow'&&a){a.rage.push([t,dur,b.level||1.4]);a.emotions.push([t,'angry']);sfx(t,'riser');
+      } else if(b.do==='steam'&&a){a.rage.push([t,dur,b.level||1]);sfx(t,'buzz');
+      } else if(b.do==='eye_pop'&&a){a.rage.push([t,dur,b.level||1.15]);a.emotions.push([t,'shocked']);sfx(t,'boing');
+      } else if(b.do==='shake'&&a){a.rage.push([t,dur,b.level||.8]);a.gestures.push({t0:t-.1,tc:t,t1:t+dur,kind:'angry'});sfx(t,'buzz');
+      } else if(b.do==='dance'||b.do==='moonwalk'||b.do==='slip'||b.do==='fall'||b.do==='roll'||b.do==='spin'||b.do==='dab'||b.do==='flex'||b.do==='squat'||b.do==='stomp'||b.do==='kick'||b.do==='punch_air'||b.do==='windup'||b.do==='recoil'||b.do==='stagger'||b.do==='tremble'||b.do==='sob'||b.do==='ugly_cry'||b.do==='gasp'||b.do==='gasp_choke'||b.do==='sneeze'||b.do==='cough'||b.do==='vomit'||b.do==='faint'||b.do==='wake'||b.do==='peek'||b.do==='sneak'||b.do==='sprint'||b.do==='celebrate'||b.do==='mic_drop' ){if(a){a.gestures.push({t0:t-.2,tc:t,t1:t+dur,kind:b.do});if(['slip','fall','roll','faint'].includes(b.do))a.jumps.push([t,.7,b.do==='faint'?20:65]);if(['celebrate','dance'].includes(b.do))a.jumps.push([t,.65,90]);if(['stomp','kick','punch_air','mic_drop'].includes(b.do))sfx(t,'thud');else sfx(t,'boing');}
+      } else if(b.do==='jump'&&a){a.jumps.push([t,.55,130]);sfx(t,'boing');
       } else if(b.do==='face'&&a){a.emotions.push([t,b.emotion||'neutral']);
       } else if(b.do==='show'&&p){p.showAt=t;sfx(t,'pop');
       } else if(b.do==='hide'&&p){p.hideAt=t;sfx(t,'swipe');
@@ -98,7 +105,9 @@ function actorPose(sc,a,t){
     breath:Math.sin(t*2.1+a.home)*2.5,blink:((t+a.home*.013)%3.4)<.11,mouth:{open:0,shape:'open'}};
   if(m){p.lean=p.face*(m.run?34:12);p.crouch=Math.abs(Math.sin(p.walk))*9;}
   for(const [t0,d,h] of a.jumps){const k=(t-t0)/d;if(k>0&&k<1)p.lift+=Math.sin(Math.PI*k)*h;if(k>-.35&&k<=0)p.crouch+=34*Math.sin(Math.PI*(1+k/.35));}
-  let heat=0;for(const [rt,rd,level] of a.rage){const q=clamp((t-rt)/.22)*clamp((rt+rd-t)/.32);heat=Math.max(heat,q*level);}\n  p.time=t;p.rage=heat;p.headScale=1+Math.min(.78,heat*.62);p.headRed=heat;p.shake=heat*Math.sin(t*38)*8;\n  const sy=FLOOR-310-p.lift;
+  let heat=0;for(const [rt,rd,level] of a.rage){const q=clamp((t-rt)/.22)*clamp((rt+rd-t)/.32);heat=Math.max(heat,q*level);}
+  p.time=t;p.rage=heat;p.headScale=1+Math.min(.78,heat*.62);p.headRed=heat;p.shake=heat*Math.sin(t*38)*8;
+  const sy=FLOOR-310-p.lift;
   for(const g of a.gestures){
     if(t<g.t0||t>g.t1+.25)continue;
     const w=t<g.tc?ease((t-g.t0)/(g.tc-g.t0)):t>g.t1?1-ease((t-g.t1)/.25):1;
@@ -115,6 +124,29 @@ function actorPose(sc,a,t){
     else if(g.kind==='angry'){const j=Math.sin(t*30)*9;set(0,[x-135,sy+30+j]);set(1,[x+135,sy+30-j]);p.lean+=p.face*22*w;}
     else if(g.kind==='think'){set(p.face>0?1:0,[x+p.face*34,sy-32]);p.headTilt=-8*p.face*w;p.look=[p.face*.4,-1];}
     else if(g.kind==='laugh'){set(0,[x-60,sy+110]);set(1,[x+60,sy+110]);p.crouch+=Math.abs(Math.sin(t*14))*14*w;}
+    else if(g.kind==='dance'){set(0,[x-170,sy-120+Math.sin(t*12)*50]);set(1,[x+170,sy-120-Math.sin(t*12)*50]);p.lean=Math.sin(t*7)*35;p.headTilt=Math.sin(t*10)*18;}
+    else if(g.kind==='moonwalk'){p.walk=t*9;p.face=-p.face;p.lean=-p.face*20;}
+    else if(g.kind==='slip'){p.lean=-p.face*65;p.crouch+=50;set(0,[x-160,sy-130]);set(1,[x+150,sy+70]);}
+    else if(g.kind==='fall'||g.kind==='roll'||g.kind==='faint'){p.lean= g.kind==='faint'?75*p.face:Math.sin((t-g.tc)*5)*70;p.crouch+=g.kind==='faint'?70:30;p.headTilt=70*p.face;}
+    else if(g.kind==='spin'){p.headTilt=Math.sin((t-g.tc)*18)*40;p.lean=Math.sin((t-g.tc)*18)*45;}
+    else if(g.kind==='dab'){set(0,[x-p.face*170,sy-190]);set(1,[x+p.face*190,sy-20]);p.headTilt=-25*p.face;}
+    else if(g.kind==='flex'){set(0,[x-115,sy-120]);set(1,[x+115,sy-120]);p.crouch=12;}
+    else if(g.kind==='squat'){p.crouch=65;set(0,[x-130,sy+150]);set(1,[x+130,sy+150]);}
+    else if(g.kind==='stomp'){p.crouch=20+Math.abs(Math.sin(t*16))*25;set(p.face>0?1:0,[x+p.face*140,sy+130]);}
+    else if(g.kind==='kick'){p.crouch=25;set(0,[x-150,sy-40]);set(1,[x+150,sy-40]);}
+    else if(g.kind==='punch_air'||g.kind==='windup'){set(0,[x-100,sy+20]);set(1,[x+p.face*220,sy-60]);p.lean=p.face*35;}
+    else if(g.kind==='recoil'||g.kind==='stagger'){p.lean=-p.face*55;p.headTilt=-22*p.face;set(0,[x-160,sy-80]);set(1,[x+160,sy-80]);}
+    else if(g.kind==='tremble'){p.shake+=Math.sin(t*65)*18;p.headTilt=Math.sin(t*54)*12;set(0,[x-130,sy+30]);set(1,[x+130,sy+30]);}
+    else if(g.kind==='sob'||g.kind==='ugly_cry'){p.headTilt=18*p.face;p.look=[0,1];set(0,[x-45,sy-60]);set(1,[x+45,sy-60]);}
+    else if(g.kind==='gasp'||g.kind==='gasp_choke'){p.headScale=1.16;p.look=[0,-.5];set(0,[x-150,sy-110]);set(1,[x+150,sy-110]);}
+    else if(g.kind==='sneeze'||g.kind==='cough'){p.headTilt=-24*p.face;p.lean=p.face*35;set(0,[x-80,sy+20]);set(1,[x+p.face*130,sy+20]);}
+    else if(g.kind==='vomit'){p.lean=p.face*65;p.headTilt=45*p.face;set(0,[x-100,sy+120]);set(1,[x+100,sy+120]);}
+    else if(g.kind==='wake'){p.headTilt=-20;p.look=[0,-1];set(0,[x-140,sy-100]);set(1,[x+140,sy-100]);}
+    else if(g.kind==='peek'){p.lean=p.face*38;set(p.face>0?1:0,[x+p.face*90,sy-20]);}
+    else if(g.kind==='sneak'){p.crouch=50;p.lean=p.face*30;set(0,[x-110,sy+80]);set(1,[x+110,sy+80]);}
+    else if(g.kind==='sprint'){p.walk=t*18;p.run=true;p.lean=p.face*55;}
+    else if(g.kind==='celebrate'){set(0,[x-150,sy-190]);set(1,[x+150,sy-190]);p.headTilt=Math.sin(t*12)*12;}
+    else if(g.kind==='mic_drop'){set(0,[x-120,sy+100]);set(1,[x+p.face*160,sy+130]);p.headTilt=15*p.face;}
     else set(p.face>0?1:0,[x+p.face*170,sy+30]);
   }
   return p;
