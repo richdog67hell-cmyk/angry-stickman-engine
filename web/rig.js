@@ -70,7 +70,8 @@ function drawActor(p){
   s+=`<path d="M${shX-56} ${shY+4} Q${shX} ${shY-30} ${shX+56} ${shY+4} L${hipX+46} ${hipY+14} Q${hipX} ${hipY+30} ${hipX-46} ${hipY+14}Z" fill="${p.color}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
   s+=`<path d="M${shX-12} ${shY+2}l-3 46M${shX+12} ${shY+2}l3 46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
   for(const [i,a] of arms.entries()) s+=limb(a.s,a.j,a.e,33,INK)+limb(a.s,a.j,[lerp(a.j[0],a.e[0],.55),lerp(a.j[1],a.e[1],.55)],19,p.color)+hand(a,i);
-  const red=Math.round(190*(p.headRed||0)),headFill=`rgb(255,${Math.max(65,255-red)},${Math.max(65,255-red)})`,hs=p.headScale||1;\n  s+=`<g transform="translate(${headX+(p.shake||0)} ${headY}) rotate(${p.headTilt}) scale(${hs})"><circle r="84" fill="${headFill}" stroke="${INK}" stroke-width="10"/>
+  const red=Math.round(190*(p.headRed||0)),headFill=`rgb(255,${Math.max(65,255-red)},${Math.max(65,255-red)})`,hs=p.headScale||1;
+  s+=`<g transform="translate(${headX+(p.shake||0)} ${headY}) rotate(${p.headTilt}) scale(${hs})"><circle r="84" fill="${headFill}" stroke="${INK}" stroke-width="10"/>
    <path d="M-52-66q14-46 52-24q8-30 40 0q-22-6-30 10q-30-6-62 14z" fill="${INK}"/><g transform="translate(${p.face*8} 2)">${face(p)}</g></g>`;
   return s;
 }
