@@ -59,7 +59,7 @@ def direct(cfg, story):
     contents = [{"role": "user", "parts": [{"text": prompt + "\n\nARTICLE:\n" + source}]}]
     for _ in range(3):
         board = call(cfg, contents)
-        errors, board = schema.validate(board, source)
+        errors, board = schema.validate(board, source, require_profanity=True)
         if not errors:
             return board
         print("REPAIRING:", errors[:8])
