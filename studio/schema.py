@@ -54,7 +54,7 @@ def overlaps(props, beats):
             if area > .12 * min((A[2]-A[0])*(A[3]-A[1]), (B[2]-B[0])*(B[3]-B[1])):
                 yield a["id"], b["id"]
 
-def validate(board, source=None, strict=True):
+def validate(board, source=None, strict=True, require_profanity=False):
     """Return (errors, board). Normalises positions and sanitises custom art in place."""
     err, scenes = [], board.get("scenes") or []
     if not scenes:
@@ -66,12 +66,12 @@ def validate(board, source=None, strict=True):
         text = sc.get("narration", "").strip()
         if not text:
             bad("empty narration"); continue
-        # Require strong profanity in every spoken sentence.
-        sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
-        strong = re.compile(r"\b(fuck(?:ing|ed|er|ers)?|shit|bullshit|motherfuck(?:er|ing|ed)?)\\b", re.I)
-        for sentence in sentences:
-            if not strong.search(sentence):
-                bad("every narration sentence needs strong fuck-level profanity: " + sentence[:90])
+        if require_profanity:
+            sentences = [x.strip() for x in re.split(r"(?<=[.!?])\\s+", text) if x.strip()]
+            strong = re.compile(r"\\b(fuck(?:ing|ed|er|ers)?|shit|bullshit|motherfuck(?:er|ing|ed)?)\\b", re.I)
+            for sentence in sentences:
+                if not strong.search(sentence):
+                    bad("every narration sentence needs strong fuck-level profanity: " + sentence[:90])
         if sc.get("set") not in SETS:
             bad(f"set must be one of {SETS}")
         sc.setdefault("camera", []); sc.setdefault("props", []); sc.setdefault("beats", [])
