@@ -312,8 +312,8 @@ def download_story_image(story,slug):
     try:
         page=requests.get(story["link"],timeout=15,headers={"User-Agent":"Mozilla/5.0"})
         if page.ok:
-            m=re.search(r'<meta[^>]+(?:property|name)=["\\']og:image["\\'][^>]+content=["\\']([^"\\']+)',page.text,re.I)
-            if not m: m=re.search(r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\']og:image',page.text,re.I)
+            m=re.search(r"""<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)""",page.text,re.I)
+            if not m: m=re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image""",page.text,re.I)
             if m: candidates.insert(0,html.unescape(m.group(1)))
     except Exception as ex: print("IMAGE_PAGE_WARNING",str(ex)[:150])
     for url in candidates:
