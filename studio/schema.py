@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 SETS = ["studio", "office", "server_room", "city", "lab", "space"]
 PROPS = ["phone", "browser", "button", "server", "database", "cloud", "neural_net", "chip", "robot", "barrier",
          "document", "chart", "building", "box", "terminal", "bubble", "magnifier", "money", "lock", "counter", "card", "custom"]
-ACTOR_VERBS = ["walk", "run", "react", "jump", "face", "rage", "scream", "headgrow", "steam", "eye_pop", "shake"]
+ACTOR_VERBS = ["walk", "run", "react", "jump", "face", "rage", "scream", "headgrow", "steam", "eye_pop", "shake", "dance", "moonwalk", "slip", "fall", "roll", "spin", "dab", "flex", "squat", "stomp", "kick", "punch_air", "windup", "recoil", "stagger", "tremble", "sob", "ugly_cry", "gasp", "gasp_choke", "sneeze", "cough", "vomit", "faint", "wake", "peek", "sneak", "sprint", "celebrate", "mic_drop"]
 TARGET_VERBS = ["point", "present", "tap", "swipe", "grab", "carry", "push", "show", "hide", "highlight",
                 "activate", "count", "type", "break", "explode", "transform", "stamp"]
 PAIR_VERBS = ["send", "reject", "connect", "merge"]
