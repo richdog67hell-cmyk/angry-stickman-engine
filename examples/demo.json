@@ -1,0 +1,511 @@
+{
+ "title": "What happens when you hit send",
+ "scenes": [
+  {
+   "set": "studio",
+   "headline": "You hit send",
+   "narration": "You type a question and hit send. A second later, a whole paragraph shows up. So what the hell just happened?",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "ui",
+     "type": "browser",
+     "x": 720,
+     "y": 820,
+     "label": "chatbot",
+     "items": [
+      "Why is the sky blue?"
+     ],
+     "scale": 0.95
+    },
+    {
+     "id": "go",
+     "type": "button",
+     "x": 620,
+     "y": 1100,
+     "label": "SEND",
+     "scale": 0.9
+    },
+    {
+     "id": "ans",
+     "type": "bubble",
+     "x": 700,
+     "y": 520,
+     "label": "Great question!",
+     "scale": 0.9
+    }
+   ],
+   "beats": [
+    {
+     "at": "type",
+     "do": "point",
+     "target": "ui"
+    },
+    {
+     "at": "send",
+     "do": "tap",
+     "target": "go",
+     "zoom": 1.2
+    },
+    {
+     "at": "paragraph",
+     "do": "show",
+     "target": "ans"
+    },
+    {
+     "at": "hell",
+     "do": "react",
+     "emotion": "shrug"
+    }
+   ],
+   "camera": [],
+   "transition": "wipe"
+  },
+  {
+   "set": "office",
+   "headline": "Chopped into tokens",
+   "narration": "First, your sentence gets chopped into little pieces called tokens. The model never sees words the way you do.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "msg",
+     "type": "card",
+     "x": 660,
+     "y": 1000,
+     "label": "UNBELIEVABLE"
+    },
+    {
+     "id": "a",
+     "type": "card",
+     "x": 310,
+     "y": 660,
+     "label": "UN",
+     "scale": 0.52
+    },
+    {
+     "id": "b",
+     "type": "card",
+     "x": 570,
+     "y": 660,
+     "label": "BELIEV",
+     "scale": 0.52,
+     "color": "#BDEBD6"
+    },
+    {
+     "id": "c",
+     "type": "card",
+     "x": 830,
+     "y": 660,
+     "label": "ABLE",
+     "scale": 0.52,
+     "color": "#E8EEFF"
+    }
+   ],
+   "beats": [
+    {
+     "at": "chopped",
+     "do": "tap",
+     "target": "msg"
+    },
+    {
+     "at": "little",
+     "do": "explode",
+     "target": "msg"
+    },
+    {
+     "at": "pieces",
+     "do": "show",
+     "target": "a"
+    },
+    {
+     "at": "called",
+     "do": "show",
+     "target": "b"
+    },
+    {
+     "at": "tokens",
+     "do": "show",
+     "target": "c"
+    },
+    {
+     "at": "never",
+     "do": "react",
+     "emotion": "smug"
+    }
+   ],
+   "camera": [],
+   "transition": "drop"
+  },
+  {
+   "set": "server_room",
+   "headline": "Off to the servers",
+   "narration": "Those tokens travel to a data center, where machines turn each one into a long list of numbers.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "ph",
+     "type": "phone",
+     "x": 440,
+     "y": 1000,
+     "scale": 0.8
+    },
+    {
+     "id": "srv",
+     "type": "server",
+     "x": 850,
+     "y": 900
+    },
+    {
+     "id": "tab",
+     "type": "terminal",
+     "x": 640,
+     "y": 540,
+     "scale": 0.85,
+     "items": [
+      "token > numbers",
+      "[ 0.21, -1.30, 0.77 ]",
+      "[ 1.02, 0.05, -0.44 ]"
+     ]
+    }
+   ],
+   "beats": [
+    {
+     "at": "tokens",
+     "do": "swipe",
+     "target": "ph"
+    },
+    {
+     "at": "travel",
+     "do": "send",
+     "target": "ph",
+     "to": "srv"
+    },
+    {
+     "at": "machines",
+     "do": "point",
+     "target": "srv"
+    },
+    {
+     "at": "turn",
+     "do": "type",
+     "target": "tab"
+    },
+    {
+     "at": "numbers",
+     "do": "highlight",
+     "target": "tab"
+    }
+   ],
+   "camera": [
+    {
+     "at": "long",
+     "focus": "tab",
+     "zoom": 1.1
+    }
+   ],
+   "transition": "wipe"
+  },
+  {
+   "set": "lab",
+   "headline": "Layer by layer",
+   "narration": "Then the numbers flow through a neural network, layer after layer, and each layer refines the guess about what should come next.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "net",
+     "type": "neural_net",
+     "x": 690,
+     "y": 800,
+     "items": [
+      "your words",
+      "next word"
+     ]
+    }
+   ],
+   "beats": [
+    {
+     "at": "numbers",
+     "do": "point",
+     "target": "net"
+    },
+    {
+     "at": "flow",
+     "do": "activate",
+     "target": "net",
+     "dur": 3.4
+    },
+    {
+     "at": "layer",
+     "do": "highlight",
+     "target": "net",
+     "dur": 1.4
+    },
+    {
+     "at": "refines",
+     "do": "react",
+     "emotion": "think"
+    },
+    {
+     "at": "next",
+     "do": "react",
+     "emotion": "cheer"
+    }
+   ],
+   "camera": [
+    {
+     "at": "neural",
+     "focus": "net",
+     "zoom": 1.08
+    },
+    {
+     "at": "guess",
+     "focus": "wide",
+     "zoom": 1
+    }
+   ],
+   "transition": "iris"
+  },
+  {
+   "set": "space",
+   "headline": "One word at a time",
+   "narration": "And here is the weird part. It writes one token at a time. Pick one, add it, run the whole damn thing again.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "bot",
+     "type": "robot",
+     "x": 760,
+     "y": 960
+    },
+    {
+     "id": "w1",
+     "type": "card",
+     "x": 290,
+     "y": 560,
+     "label": "THE",
+     "scale": 0.6
+    },
+    {
+     "id": "w2",
+     "type": "card",
+     "x": 560,
+     "y": 560,
+     "label": "SKY",
+     "scale": 0.6
+    },
+    {
+     "id": "w3",
+     "type": "card",
+     "x": 830,
+     "y": 560,
+     "label": "IS",
+     "scale": 0.6
+    },
+    {
+     "id": "again",
+     "type": "button",
+     "x": 470,
+     "y": 1100,
+     "label": "AGAIN",
+     "scale": 0.75,
+     "color": "#F0533D"
+    }
+   ],
+   "beats": [
+    {
+     "at": "weird",
+     "do": "react",
+     "emotion": "shocked"
+    },
+    {
+     "at": "writes",
+     "do": "show",
+     "target": "w1"
+    },
+    {
+     "at": "Pick",
+     "do": "show",
+     "target": "w2"
+    },
+    {
+     "at": "add",
+     "do": "show",
+     "target": "w3"
+    },
+    {
+     "at": "run",
+     "do": "tap",
+     "target": "again"
+    },
+    {
+     "at": "again",
+     "do": "activate",
+     "target": "bot"
+    }
+   ],
+   "camera": [],
+   "transition": "drop"
+  },
+  {
+   "set": "city",
+   "headline": "Confident is not correct",
+   "narration": "That means a smooth answer can still be completely wrong. It is built to sound likely, not to check the truth.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "ans",
+     "type": "document",
+     "x": 700,
+     "y": 700,
+     "label": "Very confident answer"
+    },
+    {
+     "id": "fact",
+     "type": "barrier",
+     "x": 820,
+     "y": 1110,
+     "scale": 0.55,
+     "label": "FACTS"
+    },
+    {
+     "id": "claim",
+     "type": "box",
+     "x": 420,
+     "y": 1110,
+     "scale": 0.8,
+     "label": "claim"
+    }
+   ],
+   "beats": [
+    {
+     "at": "smooth",
+     "do": "activate",
+     "target": "ans"
+    },
+    {
+     "at": "wrong",
+     "do": "stamp",
+     "target": "ans",
+     "text": "WRONG?"
+    },
+    {
+     "at": "likely",
+     "do": "react",
+     "emotion": "facepalm"
+    },
+    {
+     "at": "check",
+     "do": "reject",
+     "target": "claim",
+     "to": "fact"
+    },
+    {
+     "at": "truth",
+     "do": "react",
+     "emotion": "angry"
+    }
+   ],
+   "camera": [],
+   "transition": "wipe"
+  },
+  {
+   "set": "studio",
+   "headline": "So check it",
+   "narration": "So use it like a very fast intern. Great for a first draft. Always verify the stuff that matters.",
+   "actors": [
+    {
+     "id": "host",
+     "x": 200
+    }
+   ],
+   "props": [
+    {
+     "id": "draft",
+     "type": "document",
+     "x": 560,
+     "y": 1040,
+     "label": "First draft",
+     "scale": 0.8
+    },
+    {
+     "id": "lens",
+     "type": "magnifier",
+     "x": 780,
+     "y": 620
+    },
+    {
+     "id": "ok",
+     "type": "lock",
+     "x": 850,
+     "y": 1050,
+     "scale": 0.8
+    }
+   ],
+   "beats": [
+    {
+     "at": "intern",
+     "do": "react",
+     "emotion": "laugh"
+    },
+    {
+     "at": "draft",
+     "do": "tap",
+     "target": "draft"
+    },
+    {
+     "at": "verify",
+     "do": "show",
+     "target": "lens"
+    },
+    {
+     "at": "stuff",
+     "do": "highlight",
+     "target": "draft"
+    },
+    {
+     "at": "matters",
+     "do": "react",
+     "emotion": "cheer"
+    }
+   ],
+   "camera": [
+    {
+     "at": "Always",
+     "focus": "wide",
+     "zoom": 1.08
+    }
+   ],
+   "transition": "iris"
+  }
+ ]
+}

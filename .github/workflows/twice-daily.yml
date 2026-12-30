@@ -1,100 +1,52 @@
-name: Generate Stickman Videos
-
+name: Studio
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "30 4 * * *"
-    - cron: "30 12 * * *"
+    - cron: "30 4 * * *"    # 10:00 IST
+    - cron: "30 12 * * *"   # 18:00 IST
   workflow_dispatch:
-
+    inputs:
+      demo:
+        description: "Render the built-in demo (no API key needed)"
+        type: boolean
+        default: false
 permissions:
-  contents: write
-
+  contents: read
 concurrency:
-  group: angry-stickman-production
-  cancel-in-progress: true
-
+  group: studio-${{ github.event_name == 'push' && 'test' || 'render' }}
 jobs:
-  generate:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core wget
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: Install Python dependencies and Piper neural TTS
-        run: |
-          python -m pip install --upgrade pip
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install -r requirements.txt
-          pip install piper-tts==1.2.0
-
-      - name: Download free neural voice
-        run: |
-          wget -q --show-progress -O /tmp/voice.onnx \
-            https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx
-          wget -q --show-progress -O /tmp/voice.onnx.json \
-            https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json
-          test -s /tmp/voice.onnx
-          test -s /tmp/voice.onnx.json
-
-      - name: Set up Node for Rigby2D skeletal animation
-        uses: actions/setup-node@v4
+          playwright install --with-deps chromium
+      - run: python -m unittest -v
+      - uses: actions/cache@v4
+        if: github.event_name != 'push'
+        with: {path: models, key: kokoro-v1.0}
+      - uses: actions/cache/restore@v4
+        if: github.event_name != 'push'
+        with: {path: state.json, key: "history-${{ github.run_id }}", restore-keys: history-}
+      - name: Render
+        if: github.event_name != 'push'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python make.py --workers 3 ${{ inputs.demo && '--board examples/demo.json' || '' }}
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'push' && !inputs.demo
+        with: {path: state.json, key: "history-${{ github.run_id }}"}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
         with:
-          node-version: "22"
-
-      - name: Install Rigby2D open-source animation toolchain
-        run: |
-          git clone --depth 1 --branch develop https://github.com/jaisurya-dev-art/rigby2d.git /tmp/rigby2d
-          npm ci --prefix /tmp/rigby2d
-          npx --prefix /tmp/rigby2d playwright install --with-deps chromium
-
-      - name: Build and AutoRig the original character
-        run: |
-          python character/build_art.py
-          node /tmp/rigby2d/bin/rigby.js autorig character/angry_stickman_unrigged.rigby \
-            --out character/angry_stickman_rigged.rigby --facing front --meshes all --force
-          node /tmp/rigby2d/bin/rigby.js rig character/angry_stickman_rigged.rigby
-          node /tmp/rigby2d/bin/rigby.js run character/angry_stickman_rigged.rigby --script character/author_animations.py --force
-          node /tmp/rigby2d/bin/rigby.js validate character/angry_stickman_rigged.rigby
-          node /tmp/rigby2d/bin/rigby.js inspect character/angry_stickman_rigged.rigby
-          mkdir -p output/character
-          node /tmp/rigby2d/bin/rigby.js render character/angry_stickman_rigged.rigby --all --out output/character/ --format png --fps 24 --width 640 --height 960 --background none --engine chromium --allow-software --force
-
-      - name: Restore story history
-        uses: actions/cache/restore@v4
-        with:
-          path: state.json
-          key: stickman-story-history-${{ github.run_id }}
-          restore-keys: |
-            stickman-story-history-
-
-      - name: Generate and validate video
-        run: python engine.py
-
-      - name: Save story history
-        uses: actions/cache/save@v4
-        with:
-          path: state.json
-          key: stickman-story-history-${{ github.run_id }}
-
-      - name: Upload MP4 and script
-        uses: actions/upload-artifact@v4
-        with:
-          name: angry-stickman-${{ github.run_id }}
+          name: video-${{ github.run_id }}
           path: |
             output/*.mp4
-            output/*.txt
-          if-no-files-found: error
+            output/*.json
           retention-days: 14

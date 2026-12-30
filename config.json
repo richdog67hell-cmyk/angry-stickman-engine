@@ -1,14 +1,14 @@
 {
-  "channel_name": "ANGRY TECH EXPLAINER",
-  "video_seconds": 34,
-  "fps": 24,
-  "width": 1080,
-  "height": 1920,
-  "voice_speed": 168,
+  "fps": 30,
+  "voice": "am_michael",
+  "voice_speed": 1.08,
+  "profanity": "mild",
+  "target_words": [130, 170],
+  "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
   "feeds": [
     "https://techcrunch.com/category/artificial-intelligence/feed/",
     "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     "https://www.technologyreview.com/feed/",
-    "https://hnrss.org/frontpage"
+    "https://feeds.arstechnica.com/arstechnica/technology-lab"
   ]
 }
