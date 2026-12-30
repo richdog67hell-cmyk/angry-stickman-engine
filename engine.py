@@ -116,12 +116,19 @@ def stickman(d,x,y,t,action,scale=1.0):
     d.line((x+10*s,head[1]-12*s,x+43*s,head[1]-26*s),fill=ink,width=max(4,int(10*s)))
     d.ellipse((x-32*s,head[1]+1*s,x-19*s,head[1]+14*s),fill=ink)
     d.ellipse((x+19*s,head[1]+1*s,x+32*s,head[1]+14*s),fill=ink)
-    if action in ("shout","rant"):
-        d.ellipse((x-18*s,head[1]+24*s,x+18*s,head[1]+51*s),fill=ink)
-    elif action=="smirk":
+    # Mouth is animated on every rendered frame. The opening pulses at speech cadence
+    # instead of being a single frozen drawing for the entire scene.
+    syllable=(0.5+0.5*math.sin(t*18.0 + 0.7*math.sin(t*3.1)))
+    intensity=1.0 if action in ("shout","rant") else 0.72
+    mouth_h=(5 + 30*syllable*intensity)*s
+    mouth_w=(17 + 12*syllable)*s
+    mouth_y=head[1]+34*s
+    if action=="smirk" and syllable<0.28:
         d.arc((x-25*s,head[1]+22*s,x+25*s,head[1]+52*s),195,345,fill=ink,width=max(4,int(7*s)))
     else:
-        d.line((x-22*s,head[1]+38*s,x+22*s,head[1]+38*s),fill=ink,width=max(4,int(7*s)))
+        d.ellipse((x-mouth_w,mouth_y-mouth_h/2,x+mouth_w,mouth_y+mouth_h/2),fill=ink)
+        if mouth_h>15*s:
+            d.line((x-mouth_w*0.55,mouth_y-mouth_h*0.28,x+mouth_w*0.55,mouth_y-mouth_h*0.28),fill=WHITE,width=max(2,int(3*s)))
     neck=(x,head[1]+r); hip=(x,head[1]+300*s)
     d.line((neck,hip),fill=white,width=max(8,int(17*s)))
     phase=math.sin(t*5)
