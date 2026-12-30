@@ -1,10 +1,18 @@
 {
   "fps": 30,
-  "voice": "am_michael",
-  "voice_speed": 1.08,
-  "profanity": "mild",
-  "target_words": [130, 170],
-  "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  "voice": "am_puck",
+  "voice_speed": 1.2,
+  "profanity": "heavy",
+  "target_words": [
+    130,
+    170
+  ],
+  "models": [
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite"
+  ],
   "feeds": [
     "https://techcrunch.com/category/artificial-intelligence/feed/",
     "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
