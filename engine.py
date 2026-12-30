@@ -372,7 +372,7 @@ def draw_prop(d,kind,cx,cy,t,scale=1.0):
             d.rounded_rectangle((xx,yy,xx+125*s,yy+75*s),radius=8,fill=(117,190,125),outline=ink,width=3)
             txt(xx+42*s,yy+10*s,"$",40)
 
-def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
+def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times,character_frames):
     # 30 genuinely different editorial compositions, not 30 crops of one image.
     scene=min(29,int(t/max(duration,.1)*30))
     im=Image.new("RGB",(W,H),(255,255,252)); d=ImageDraw.Draw(im)
@@ -449,12 +449,39 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
         im.paste(card,(W-540,900))
         d=ImageDraw.Draw(im)
         d.rectangle((W-540,900,W-40,1380),outline=(28,29,30),width=4)
-    # Animated character is staged as a presenter, with a different scale and side on each cut.
-    d=ImageDraw.Draw(im)
-    if scene%2==0:
-        draw_character(d,190,930,t,scene%4,.78,scene/30)
+    # Play a rendered skeletal performance clip. Character frames are authored and
+    # rendered by Rigby2D; no procedural limb posing is used in the video compositor.
+    beat_index=0
+    for bi,(start,end,line_text) in enumerate(timings):
+        if start <= t < end:
+            beat_index=bi
+            break
+    beat_name=beats[beat_index][0].upper()
+    clip_name={
+        "HOOK":"rant","THE DROP":"point","THE FACTS":"talk",
+        "THE BREAKDOWN":"talk","NO BS":"point","VERDICT":"talk","OUTRO":"react"
+    }.get(beat_name,"idle")
+    clip=character_frames.get(clip_name) or character_frames.get("idle")
+    if not clip:
+        raise RuntimeError("Rigby2D character frames missing for "+clip_name)
+    clip_local=max(0.0,t-timings[beat_index][0])
+    frame_index=int(clip_local*FPS)
+    if clip_name in ("walk","idle","talk","rant"):
+        frame_index%=len(clip)
     else:
-        draw_character(d,875,930,t,(scene+1)%4,.78,scene/30)
+        frame_index=min(frame_index,len(clip)-1)
+    actor=Image.open(clip[frame_index]).convert("RGBA")
+    alpha=actor.getchannel("A")
+    bbox=alpha.getbbox()
+    if bbox:
+        actor=actor.crop(bbox)
+        target_h=560
+        target_w=max(1,int(actor.width*target_h/actor.height))
+        actor=actor.resize((target_w,target_h),Image.Resampling.LANCZOS)
+        # Feet land on the same stage baseline; no airborne presenter placement.
+        actor_x=70 if scene%2==0 else W-target_w-70
+        actor_y=1405-target_h
+        im.paste(actor,(actor_x,actor_y),actor)
     # Rotating hand-lettered scene tag gives each cut a readable editorial beat.
     tags=["THE CLAIM","THE MACHINE","THE RECEIPT","THE CATCH","THE TEST","THE MONEY","THE DETAIL","THE RISK","THE RESULT","THE REALITY"]
     tag=tags[scene%len(tags)]
@@ -547,6 +574,20 @@ def estimate_word_times(script,duration):
         out.append((cursor,end,word)); cursor=end
     return out
 
+def load_character_frames(folder):
+    """Load the transparent PNG sequences rendered from Rigby2D's authored rig."""
+    folder=Path(folder)
+    clips={}
+    for name in ("idle","walk","talk","point","react","rant"):
+        files=sorted(folder.glob("*_"+name+"_*.png"))
+        if files: clips[name]=files
+    required={"idle","walk","talk","point","react","rant"}
+    missing=required-set(clips)
+    if missing:
+        raise RuntimeError("Missing Rigby2D animation renders: "+", ".join(sorted(missing)))
+    print("RIGGED_CHARACTER_FRAMES="+", ".join(f"{k}:{len(v)}" for k,v in clips.items()))
+    return clips
+
 def main():
     story=fetch_story(); beats=make_script(story); script=" ".join(x[1] for x in beats)
     slug=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")+"-"+re.sub(r"[^a-z0-9]+","-",story["title"].lower())[:32].strip("-")
@@ -554,12 +595,13 @@ def main():
     piper_voice(script,wav)
     duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(wav)],text=True).strip())+.3
     image_paths=download_story_assets(story,slug)
+    character_frames=load_character_frames(OUT/"character")
     word_times=estimate_word_times(script,duration)
     weights=[max(1,len(x[1].split())) for x in beats]; total=sum(weights); timings=[]; cur=0
     for (_,line),weight in zip(beats,weights):
         end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
-        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_paths,word_times)
+        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_paths,word_times,character_frames)
     # Rhythmic original electronic bed: sub pulse, kick-like thump and filtered noise hats.
     # It is deliberately ducked under narration; no flat continuous test-tone drone.
     music=OUT/(slug+"_bed.wav")
