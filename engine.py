@@ -3,7 +3,7 @@ import hashlib, html, json, math, os, random, re, subprocess, textwrap
 from pathlib import Path
 import feedparser
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT=Path(__file__).parent
 OUT=ROOT/"output"; OUT.mkdir(exist_ok=True)
