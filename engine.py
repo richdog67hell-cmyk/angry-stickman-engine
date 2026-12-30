@@ -72,13 +72,13 @@ def make_script(story):
     excerpt=raw[:620].rsplit(" ",1)[0]
     if len(raw)>620: excerpt+="..."
     return [
-      ("HOOK","HOLD UP. What the actual hell did they just ship?"),
+      ("HOOK","STOP SCROLLING. Somebody just launched another shiny tech thing. Let's see if it's brilliant or expensive bullshit."),
       ("THE DROP",title+"."),
-      ("THE FACTS","Here's what the reporting actually says. "+excerpt),
-      ("THE BREAKDOWN","Now, here's the part that matters: what can it actually do, who can use it, and what does it cost?"),
-      ("NO BS","A slick demo is not proof. Availability, limitations, privacy and real-world results matter more than a launch trailer."),
-      ("VERDICT","So don't worship the announcement. Test the thing, check the trade-offs, and decide whether it earns a place in your workflow."),
-      ("OUTRO","That's the tech without the corporate bedtime story.")
+      ("THE FACTS","Here's what the actual reporting says. "+excerpt),
+      ("THE BREAKDOWN","Translation: the headline is the trailer. The useful bit is what this thing can really do, who gets access, and what you have to pay."),
+      ("NO BS","A demo running on a hand-picked example proves exactly one thing: somebody got a demo running. Where are the limits, the privacy details, and the boring real-world tests?"),
+      ("VERDICT","Don't marry the launch hype. Try it on a real task, check the trade-offs, and keep it only if it saves time or does something genuinely useful."),
+      ("OUTRO","That's the tech. Less worship, more evidence. Now get back to work.")
     ]
 
 def piper_voice(script,wav):
@@ -297,14 +297,19 @@ def main():
         end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
         draw_frame(n/FPS,duration,story,beats,timings,n,frames)
-    # Generate a restrained original electronic bed and impact accents; mix under speech.
+    # Rhythmic original electronic bed: sub pulse, kick-like thump and filtered noise hats.
+    # It is deliberately ducked under narration; no flat continuous test-tone drone.
     music=OUT/(slug+"_bed.wav")
-    run(["ffmpeg","-y","-f","lavfi","-i","sine=frequency=82:sample_rate=44100:duration="+str(duration),
-         "-f","lavfi","-i","sine=frequency=123:sample_rate=44100:duration="+str(duration),
-         "-filter_complex","[0:a]volume=0.045,lowpass=f=180[a0];[1:a]volume=0.018,lowpass=f=260[a1];[a0][a1]amix=inputs=2,afade=t=in:st=0:d=1,afade=t=out:st="+str(max(0,duration-1.5))+":d=1.5",
-         "-ar","44100",str(music)])
+    bed_filter=(" [0:a]volume='if(lt(mod(t,0.5),0.10),0.13,0.035)',lowpass=f=115[bass];"
+                "[1:a]highpass=f=6500,volume='if(lt(mod(t,0.25),0.025),0.075,0.004)'[hats];"
+                "[2:a]volume='if(lt(mod(t,1.0),0.07),0.22,0.015)',lowpass=f=95[kick];"
+                "[bass][hats][kick]amix=inputs=3:normalize=0,afade=t=in:st=0:d=0.8,afade=t=out:st="+str(max(0,duration-1.5))+":d=1.5[m]")
+    run(["ffmpeg","-y","-f","lavfi","-i","sine=frequency=55:sample_rate=44100:duration="+str(duration),
+         "-f","lavfi","-i","anoisesrc=color=pink:sample_rate=44100:duration="+str(duration),
+         "-f","lavfi","-i","sine=frequency=48:sample_rate=44100:duration="+str(duration),
+         "-filter_complex",bed_filter,"-map","[m]","-ar","44100",str(music)])
     run(["ffmpeg","-y","-framerate",str(FPS),"-i",str(frames/"%06d.png"),"-i",str(wav),"-i",str(music),
-         "-filter_complex","[1:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[2:a]volume=0.32[bed];[voice][bed]amix=inputs=2:duration=first:dropout_transition=2[a]",
+         "-filter_complex","[1:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[2:a]volume=0.22[bed];[voice][bed]amix=inputs=2:duration=first:dropout_transition=2[a]",
          "-map","0:v:0","-map","[a]","-vf","scale=1080:1920:flags=lanczos,format=yuv420p","-c:v","libx264","-preset","medium","-crf","19",
          "-c:a","aac","-b:a","192k","-t",str(duration),"-movflags","+faststart",str(mp4)])
     # Fail the job if the output is not a valid vertical video with an audio stream.
