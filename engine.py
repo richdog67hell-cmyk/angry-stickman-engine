@@ -1,137 +1,234 @@
-import datetime as dt, hashlib, html, json, math, re, subprocess
+import datetime as dt
+import hashlib, html, json, math, os, random, re, subprocess, textwrap
 from pathlib import Path
 import feedparser
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT=Path(__file__).parent
-OUT=ROOT/'output'; OUT.mkdir(exist_ok=True)
-STATE=ROOT/'state.json'
-CFG=json.loads((ROOT/'config.json').read_text(encoding='utf-8'))
-W,H=int(CFG.get('width',1080)),int(CFG.get('height',1920)); FPS=int(CFG.get('fps',24))
+OUT=ROOT/"output"; OUT.mkdir(exist_ok=True)
+STATE=ROOT/"state.json"
+CFG=json.loads((ROOT/"config.json").read_text(encoding="utf-8"))
+W,H=int(CFG.get("width",1080)),int(CFG.get("height",1920))
+FPS=int(CFG.get("fps",24))
+INK=(13,16,22); PAPER=(246,244,237); YELLOW=(255,211,45); BLUE=(58,166,239)
+WHITE=(255,255,255); MUTED=(160,169,181); RED=(246,72,74); GREEN=(86,204,151)
 
-def clean(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',s or ''))).strip()
-def font(n,b=False):
-    p='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if b else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-    return ImageFont.truetype(p,n) if Path(p).exists() else ImageFont.load_default()
-def wrap(d,s,f,m):
-    out=[]; line=''
+def run(args, **kw):
+    subprocess.run(args,check=True,**kw)
+
+def font(size,bold=False):
+    paths=["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+           "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"]
+    for p in paths:
+        if Path(p).exists(): return ImageFont.truetype(p,size)
+    return ImageFont.load_default()
+
+def clean(s):
+    s=html.unescape(re.sub(r"<[^>]+>"," ",s or ""))
+    return re.sub(r"\s+"," ",s).strip()
+
+def wrap(draw,s,f,maxw):
+    lines=[]; line=""
     for word in s.split():
-        test=(line+' '+word).strip()
-        if d.textbbox((0,0),test,font=f)[2]<=m: line=test
+        test=(line+" "+word).strip()
+        if draw.textbbox((0,0),test,font=f)[2] <= maxw: line=test
         else:
-            if line: out.append(line)
+            if line: lines.append(line)
             line=word
-    if line: out.append(line)
-    return out
+    if line: lines.append(line)
+    return lines
 
-def get_story():
-    used=[]
-    if STATE.exists():
-        try: used=json.loads(STATE.read_text()).get('used',[])
-        except Exception: pass
-    items=[]
-    for url in CFG['feeds']:
+def load_state():
+    try: return json.loads(STATE.read_text(encoding="utf-8"))
+    except Exception: return {"used":[]}
+
+def fetch_story():
+    state=load_state(); used=set(state.get("used",[])); items=[]
+    for url in CFG["feeds"]:
         try:
-            for e in feedparser.parse(url).entries[:20]:
-                title=clean(e.get('title','')); summary=clean(e.get('summary',e.get('description','')))
-                if len(title)>18:
-                    items.append({'title':title,'summary':summary[:650],'link':e.get('link','')})
-        except Exception as ex: print('Feed failed',url,ex)
-    if not items: raise RuntimeError('No RSS stories available')
-    fresh=[x for x in items if hashlib.sha1(x['title'].lower().encode()).hexdigest() not in used]
-    story=max(fresh or items,key=lambda x:min(len(x['summary']),600))
-    used.append(hashlib.sha1(story['title'].lower().encode()).hexdigest())
-    STATE.write_text(json.dumps({'used':used[-250:]},indent=2))
+            feed=feedparser.parse(url)
+            for e in feed.entries[:30]:
+                title=clean(e.get("title","")); summary=clean(e.get("summary",e.get("description","")))
+                link=e.get("link","")
+                if len(title)>18 and link and not re.search(r"ask hn|who is hiring|show hn",title,re.I):
+                    key=hashlib.sha1(title.lower().encode()).hexdigest()
+                    items.append({"title":title,"summary":summary[:1600],"link":link,"key":key,
+                                  "published":clean(e.get("published",""))})
+        except Exception as ex: print("FEED_WARNING",url,str(ex)[:180])
+    fresh=[x for x in items if x["key"] not in used]
+    if not fresh: raise RuntimeError("No fresh qualifying stories found; refusing to recycle a headline.")
+    # Prefer substantial, recent reporting over bare headlines.
+    story=max(fresh,key=lambda x:min(len(x["summary"]),1400)+(180 if x["published"] else 0))
+    state["used"]=(state.get("used",[])+[story["key"]])[-500:]
+    STATE.write_text(json.dumps(state,indent=2),encoding="utf-8")
     return story
 
-def make_script(s):
-    summary=s['summary'] or 'The full details are still emerging. Check the original report before drawing conclusions.'
-    if len(summary)>390: summary=summary[:387].rsplit(' ',1)[0]+'...'
+def make_script(story):
+    title=story["title"].rstrip(".!?")
+    raw=story["summary"] or "The source has not provided enough detail to verify the announcement."
+    raw=re.sub(r"https?://\S+","",raw)
+    raw=re.sub(r"\s+"," ",raw).strip()
+    # Keep source-derived claims clearly attributed; never invent specifications.
+    excerpt=raw[:620].rsplit(" ",1)[0]
+    if len(raw)>620: excerpt+="..."
     return [
-      'STOP SCROLLING. The tech world has done it again.',
-      'Here is today\'s headline: '+s['title'].rstrip('.!?')+'.',
-      'Here is what the report actually says. '+summary,
-      'Now separate the announcement from reality. A demo is not the same as a finished product people can use.',
-      'Before you get excited, check three things: what it does, what it costs, and what data it needs.',
-      'If it saves time or solves a real problem, pay attention. If not, it is just another shiny tech headline.',
-      'Follow for more AI tools and technology without the marketing fog.'
+      ("HOOK","HOLD UP. What the actual hell did they just ship?"),
+      ("THE DROP",title+"."),
+      ("THE FACTS","Here's what the reporting actually says. "+excerpt),
+      ("THE BREAKDOWN","Now, here's the part that matters: what can it actually do, who can use it, and what does it cost?"),
+      ("NO BS","A slick demo is not proof. Availability, limitations, privacy and real-world results matter more than a launch trailer."),
+      ("VERDICT","So don't worship the announcement. Test the thing, check the trade-offs, and decide whether it earns a place in your workflow."),
+      ("OUTRO","That's the tech without the corporate bedtime story.")
     ]
 
-def stickman(d,cx,top,t,pose):
-    ink=(18,20,24); bob=math.sin(t*7)*6; hy=top+bob; r=65
-    d.ellipse((cx-r,hy-r,cx+r,hy+r),outline=ink,width=12)
-    d.line((cx-43,hy-24,cx-10,hy-10),fill=ink,width=9); d.line((cx+10,hy-10,cx+43,hy-24),fill=ink,width=9)
-    d.ellipse((cx-34,hy+1,cx-22,hy+14),fill=ink); d.ellipse((cx+22,hy+1,cx+34,hy+14),fill=ink)
-    if math.sin(t*12)>-0.1: d.ellipse((cx-17,hy+24,cx+17,hy+49),fill=ink)
-    else: d.arc((cx-21,hy+23,cx+21,hy+50),200,340,fill=ink,width=6)
-    sy=hy+68; hip=hy+270
-    d.line((cx,sy,cx,hip),fill=ink,width=13)
-    swing=math.sin(t*5)*28
-    if pose=='point':
-        d.line((cx,sy+25,cx-100,sy+95,cx-170,sy+15),fill=ink,width=11)
-        d.line((cx,sy+25,cx+105,sy+5,cx+185,sy-75),fill=ink,width=11)
-    elif pose=='facepalm':
-        d.line((cx,sy+25,cx-100,sy+70,cx-120,hy-5),fill=ink,width=11)
-        d.line((cx,sy+25,cx+100,sy+90,cx+165,sy+20),fill=ink,width=11)
-    else:
-        d.line((cx,sy+25,cx-110,sy+80+swing,cx-185,sy+5-swing),fill=ink,width=11)
-        d.line((cx,sy+25,cx+110,sy+80-swing,cx+185,sy+5+swing),fill=ink,width=11)
-    d.line((cx,hip,cx-80,hip+185,cx-145,hip+200),fill=ink,width=13)
-    d.line((cx,hip,cx+80,hip+185,cx+145,hip+200),fill=ink,width=13)
+def piper_voice(script,wav):
+    model=Path("/tmp/voice.onnx")
+    if not model.exists():
+        raise RuntimeError("Piper voice model missing. Workflow setup did not complete.")
+    proc=subprocess.run(["piper","--model",str(model),"--output_file",str(wav)],input=script,text=True,capture_output=True)
+    if proc.returncode: raise RuntimeError("Piper TTS failed: "+proc.stderr[-1200:])
 
-def tech_card(d,scene,t):
-    ink=(20,23,28); yellow=(255,220,55); blue=(75,180,245)
-    d.rounded_rectangle((570,590,1015,1160),radius=32,fill='white',outline=ink,width=6)
-    d.rounded_rectangle((570,590,1015,680),radius=30,fill=yellow)
-    d.text((600,615),'TECH BREAKDOWN',font=font(28,True),fill=ink)
-    if scene%4==0:
-        pts=[(680,810),(840,770),(930,920),(760,1010),(880,1080),(640,960)]
-        for a,b in [(0,1),(1,2),(0,3),(3,4),(4,2),(5,0),(5,3),(1,4)]: d.line((pts[a],pts[b]),fill=blue,width=8)
-        for x,y in pts: d.ellipse((x-22,y-22,x+22,y+22),fill=yellow,outline=ink,width=5)
-    elif scene%4==1:
-        d.rounded_rectangle((650,735,935,1080),radius=25,fill=(238,243,249),outline=ink,width=5)
-        d.ellipse((755,770,835,850),fill=yellow,outline=ink,width=5)
-        for y,w in [(890,220),(950,175),(1010,205)]: d.rounded_rectangle((680,y,680+w,y+18),radius=8,fill=blue)
-    elif scene%4==2:
-        for i,label in enumerate(['WHAT IT DOES','WHAT IT COSTS','YOUR DATA']):
-            y=755+i*115; d.rounded_rectangle((620,y,960,y+78),radius=16,fill=(240,245,250),outline=ink,width=4)
-            d.ellipse((642,y+18,680,y+56),fill=yellow,outline=ink,width=3); d.text((700,y+24),label,font=font(22,True),fill=ink)
+def draw_bg(d,scene,t):
+    # Deliberately distinct visual worlds, not a repeated card template.
+    palettes=[((16,20,30),(28,39,56)),((27,17,35),(55,26,61)),((12,31,39),(17,61,70)),
+              ((35,24,17),(77,43,26)),((18,23,31),(37,47,61)),((30,18,20),(68,29,34)),((16,28,25),(26,61,48))]
+    a,b=palettes[scene%len(palettes)]
+    d.rectangle((0,0,W,H),fill=a)
+    for y in range(0,H,8):
+        k=y/H; col=tuple(int(a[i]*(1-k)+b[i]*k) for i in range(3))
+        d.line((0,y,W,y),fill=col,width=8)
+    # Moving technical grid and parallax rings.
+    off=int(t*70)%120
+    for x in range(-120+off,W+120,120): d.line((x,0,x,H),fill=(255,255,255,12),width=2)
+    for y in range(-120+off,H+120,120): d.line((0,y,W,y),fill=(255,255,255,12),width=2)
+    for i in range(5):
+        x=int((i*271+t*(35+i*9))%(W+300))-150
+        d.ellipse((x-100,380+i*190,x+100,580+i*190),outline=(255,255,255,20),width=4)
+
+def stickman(d,x,y,t,action,scale=1.0):
+    # expressive, articulated character with pose-specific joint motion
+    s=scale; ink=(8,10,14); white=(250,250,245)
+    bob=math.sin(t*7)*5*s
+    head=(x,y+bob); r=65*s
+    d.ellipse((head[0]-r,head[1]-r,head[0]+r,head[1]+r),fill=white,outline=ink,width=max(5,int(12*s)))
+    # angry brows and eye direction
+    d.line((x-43*s,head[1]-26*s,x-10*s,head[1]-12*s),fill=ink,width=max(4,int(10*s)))
+    d.line((x+10*s,head[1]-12*s,x+43*s,head[1]-26*s),fill=ink,width=max(4,int(10*s)))
+    d.ellipse((x-32*s,head[1]+1*s,x-19*s,head[1]+14*s),fill=ink)
+    d.ellipse((x+19*s,head[1]+1*s,x+32*s,head[1]+14*s),fill=ink)
+    if action in ("shout","rant"):
+        d.ellipse((x-18*s,head[1]+24*s,x+18*s,head[1]+51*s),fill=ink)
+    elif action=="smirk":
+        d.arc((x-25*s,head[1]+22*s,x+25*s,head[1]+52*s),195,345,fill=ink,width=max(4,int(7*s)))
     else:
-        d.text((635,755),'HYPE vs USEFULNESS',font=font(24,True),fill=ink)
-        for i,h in enumerate([100,170,245,315]): d.rectangle((665+i*75,1080-h,710+i*75,1080),fill=[yellow,blue,(110,205,150),(255,145,100)][i],outline=ink,width=3)
+        d.line((x-22*s,head[1]+38*s,x+22*s,head[1]+38*s),fill=ink,width=max(4,int(7*s)))
+    neck=(x,head[1]+r); hip=(x,head[1]+300*s)
+    d.line((neck,hip),fill=white,width=max(8,int(17*s)))
+    phase=math.sin(t*5)
+    poses={
+      "rant":((x-150*s,head[1]+180*s),(x-225*s,head[1]+95*s),(x+150*s,head[1]+180*s),(x+225*s,head[1]+95*s)),
+      "point":((x-125*s,head[1]+190*s),(x-190*s,head[1]+260*s),(x+160*s,head[1]+80*s),(x+285*s,head[1]-35*s)),
+      "shout":((x-145*s,head[1]+115*s),(x-220*s,head[1]-5*s),(x+145*s,head[1]+115*s),(x+220*s,head[1]-5*s)),
+      "facepalm":((x-140*s,head[1]+190*s),(x-35*s,head[1]-20*s),(x+145*s,head[1]+180*s),(x+230*s,head[1]+90*s)),
+      "think":((x-145*s,head[1]+180*s),(x-210*s,head[1]+110*s),(x+140*s,head[1]+140*s),(x+35*s,head[1]+35*s)),
+      "victory":((x-145*s,head[1]+125*s),(x-210*s,head[1]-15*s),(x+145*s,head[1]+125*s),(x+210*s,head[1]-15*s))
+    }
+    a,b,c,e=poses.get(action,poses["rant"])
+    d.line((neck,a,b),fill=white,width=max(8,int(15*s)),joint="curve")
+    d.line((neck,c,e),fill=white,width=max(8,int(15*s)),joint="curve")
+    # hands
+    for hx,hy in (b,e):
+        d.ellipse((hx-12*s,hy-12*s,hx+12*s,hy+12*s),fill=YELLOW,outline=ink,width=max(2,int(4*s)))
+    d.line((hip,(x-75*s,hip[1]+170*s),(x-135*s,hip[1]+185*s)),fill=white,width=max(9,int(17*s)))
+    d.line((hip,(x+75*s,hip[1]+170*s),(x+135*s,hip[1]+185*s)),fill=white,width=max(9,int(17*s)))
+
+def tech_visual(d,scene,t):
+    # Purpose-built props per beat: neural net, interface, data vault, comparison, launch.
+    box=(570,530,1010,1215)
+    d.rounded_rectangle(box,radius=38,fill=(245,246,241),outline=YELLOW,width=7)
+    labels=["THE BIG CLAIM","HOW IT WORKS","YOUR DATA","REALITY CHECK","THE VERDICT"]
+    d.rounded_rectangle((570,530,1010,640),radius=32,fill=YELLOW)
+    d.text((610,565),labels[scene%5],font=font(31,True),fill=INK)
+    if scene%5==0:
+        pts=[(680,770),(850,730),(930,900),(760,1000),(880,1100),(650,1070)]
+        for i,j in [(0,1),(1,2),(0,3),(3,4),(4,2),(5,0),(5,3),(1,4)]: d.line((pts[i],pts[j]),fill=BLUE,width=9)
+        for px,py in pts: d.ellipse((px-24,py-24,px+24,py+24),fill=YELLOW,outline=INK,width=5)
+    elif scene%5==1:
+        d.rounded_rectangle((635,710,950,1120),radius=28,fill=(222,230,237),outline=INK,width=5)
+        d.rectangle((660,745,925,820),fill=(31,43,58))
+        for i in range(4):
+            yy=860+i*58; d.rounded_rectangle((675,yy,910,yy+22),radius=10,fill=BLUE if i%2==0 else (160,177,193))
+        d.ellipse((785,1030,850,1095),fill=GREEN,outline=INK,width=4)
+    elif scene%5==2:
+        d.polygon([(790,710),(930,770),(900,1030),(790,1130),(680,1030),(650,770)],fill=(207,224,239),outline=INK)
+        d.arc((710,790,870,970),180,360,fill=BLUE,width=13)
+        d.rounded_rectangle((730,900,850,1035),radius=18,fill=YELLOW,outline=INK,width=5)
+        d.ellipse((782,935,800,953),fill=INK)
+    elif scene%5==3:
+        d.text((635,710),"HYPE",font=font(27,True),fill=RED)
+        d.text((830,710),"REALITY",font=font(27,True),fill=GREEN)
+        for i,h in enumerate([290,220,145,90]):
+            xx=655+i*78
+            d.rounded_rectangle((xx,1080-h,xx+48,1080),radius=9,fill=RED if i<2 else GREEN)
+        d.line((625,1095,960,1095),fill=INK,width=5)
+    else:
+        d.ellipse((680,730,900,950),outline=BLUE,width=18)
+        d.line((840,910,950,1030),fill=BLUE,width=24)
+        d.text((650,1080),"TEST IT.",font=font(40,True),fill=INK)
+
+def draw_frame(t,duration,story,beats,timings,n,frames):
+    scene=min(6,int(t/duration*7)); action=["shout","point","rant","facepalm","think","point","victory"][scene]
+    im=Image.new("RGB",(W,H)); d=ImageDraw.Draw(im); draw_bg(d,scene,t)
+    # Top identity bar and moving chapter marker
+    d.rounded_rectangle((42,42,W-42,190),radius=30,fill=YELLOW)
+    d.text((78,70),"ANGRY TECH EXPLAINER  /  NO CORPORATE BULLSHIT",font=font(25,True),fill=INK)
+    title=beats[scene][0].upper()
+    d.text((78,112),title[:35],font=font(43,True),fill=INK)
+    # Character and technical prop alternate in scale and placement.
+    if scene in (0,2,5):
+        stickman(d,270,820,t,action,.92); tech_visual(d,scene,t)
+    else:
+        tech_visual(d,scene,t); stickman(d,300,850,t,action,.90)
+    # speech bubble, dynamically timed line
+    line=next((txt for a,b,txt in timings if a<=t<b),beats[-1][1])
+    d.rounded_rectangle((42,1280,W-42,1715),radius=35,fill=(11,14,20),outline=YELLOW,width=5)
+    d.text((78,1320),"LISTEN UP",font=font(24,True),fill=YELLOW)
+    yy=1380
+    for row in wrap(d,line,font(39,True),W-155)[:5]:
+        d.text((78,yy),row,font=font(39,True),fill=WHITE); yy+=65
+    # progress indicator
+    d.rounded_rectangle((55,1800,W-55,1830),radius=14,fill=(78,85,95))
+    d.rounded_rectangle((55,1800,55+int((W-110)*min(1,t/max(duration,.1))),1830),radius=14,fill=YELLOW)
+    im.save(frames/("%06d.png"%n))
 
 def main():
-    story=get_story(); sentences=make_script(story); script=' '.join(sentences)
-    slug=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d-%H%M%S')+'-'+re.sub(r'[^a-z0-9]+','-',story['title'].lower())[:28].strip('-')
-    wav=OUT/(slug+'.wav'); mp4=OUT/(slug+'.mp4'); frames=OUT/(slug+'_frames'); frames.mkdir()
-    subprocess.run(['espeak-ng','-s',str(CFG.get('voice_speed',168)),'-v','en-us','-a','175','-w',str(wav),script],check=True)
-    duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(wav)],text=True).strip())+0.25
-    weights=[max(1,len(x.split())) for x in sentences]; total=sum(weights); timing=[]; cur=0
-    for line,weight in zip(sentences,weights):
-        end=cur+duration*weight/total; timing.append((cur,end,line)); cur=end
-    scenes=['THE HEADLINE','WHAT THE REPORT SAYS','CUT THROUGH THE HYPE','THE REALITY CHECK','BOTTOM LINE']; poses=['rant','point','explain','facepalm','point']
+    story=fetch_story(); beats=make_script(story); script=" ".join(x[1] for x in beats)
+    slug=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")+"-"+re.sub(r"[^a-z0-9]+","-",story["title"].lower())[:32].strip("-")
+    wav=OUT/(slug+".wav"); mp4=OUT/(slug+".mp4"); frames=OUT/(slug+"_frames"); frames.mkdir()
+    piper_voice(script,wav)
+    duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(wav)],text=True).strip())+.3
+    weights=[max(1,len(x[1].split())) for x in beats]; total=sum(weights); timings=[]; cur=0
+    for (_,line),weight in zip(beats,weights):
+        end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
-        t=n/FPS; scene=min(4,int(t/duration*5)); im=Image.new('RGB',(W,H),(248,247,240)); d=ImageDraw.Draw(im)
-        shift=int(t*90)%(W+240)-240
-        for j in range(3): d.rounded_rectangle((shift+j*430,280,shift+j*430+260,300),radius=10,fill=(255,220,55))
-        d.rounded_rectangle((45,45,W-45,245),radius=36,fill=(255,220,55),outline=(20,23,28),width=6)
-        d.text((82,82),CFG.get('channel_name','ANGRY TECH EXPLAINER'),font=font(30,True),fill=(20,23,28))
-        d.text((82,140),scenes[scene],font=font(58,True),fill=(20,23,28))
-        stickman(d,300,1120,t,poses[scene]); tech_card(d,scene,t)
-        d.rounded_rectangle((55,1320,W-55,1465),radius=24,fill='white',outline=(20,23,28),width=5)
-        yy=1350
-        for line in wrap(d,story['title'].upper(),font(25,True),W-140)[:2]: d.text((85,yy),line,font=font(25,True),fill=(25,28,32)); yy+=35
-        caption=next((line for a,b,line in timing if a<=t<b),sentences[-1])
-        d.rounded_rectangle((45,1510,W-45,1835),radius=30,fill=(22,25,31))
-        yy=1560
-        for line in wrap(d,caption,font(37,True),W-140)[:4]: d.text((78,yy),line,font=font(37,True),fill='white'); yy+=65
-        d.rounded_rectangle((65,1870,W-65,1892),radius=10,fill=(205,205,200))
-        d.rounded_rectangle((65,1870,65+int((W-130)*min(1,t/duration)),1892),radius=10,fill=(255,205,35))
-        im.save(frames/('%06d.png'%n))
-    subprocess.run(['ffmpeg','-y','-framerate',str(FPS),'-i',str(frames/'%06d.png'),'-i',str(wav),'-vf','scale=1080:1920:flags=lanczos,format=yuv420p','-c:v','libx264','-preset','ultrafast','-crf','22','-c:a','aac','-b:a','160k','-t',str(duration),'-movflags','+faststart',str(mp4)],check=True)
-    (OUT/(slug+'.txt')).write_text('SOURCE: '+story['link']+'\nTITLE: '+story['title']+'\n\nSCRIPT:\n'+script,encoding='utf-8')
-    for p in frames.glob('*.png'): p.unlink()
-    frames.rmdir(); wav.unlink(missing_ok=True)
-    print('VIDEO_CREATED='+str(mp4)); print('SOURCE='+story['link']); print('DURATION_SECONDS='+str(round(duration,1)))
-
-if __name__=='__main__': main()
+        draw_frame(n/FPS,duration,story,beats,timings,n,frames)
+    # Generate a restrained original electronic bed and impact accents; mix under speech.
+    music=OUT/(slug+"_bed.wav")
+    run(["ffmpeg","-y","-f","lavfi","-i","sine=frequency=82:sample_rate=44100:duration="+str(duration),
+         "-f","lavfi","-i","sine=frequency=123:sample_rate=44100:duration="+str(duration),
+         "-filter_complex","[0:a]volume=0.045,lowpass=f=180[a0];[1:a]volume=0.018,lowpass=f=260[a1];[a0][a1]amix=inputs=2,afade=t=in:st=0:d=1,afade=t=out:st="+str(max(0,duration-1.5))+":d=1.5",
+         "-ar","44100",str(music)])
+    run(["ffmpeg","-y","-framerate",str(FPS),"-i",str(frames/"%06d.png"),"-i",str(wav),"-i",str(music),
+         "-filter_complex","[1:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[2:a]volume=0.32[bed];[voice][bed]amix=inputs=2:duration=first:dropout_transition=2[a]",
+         "-map","0:v:0","-map","[a]","-vf","scale=1080:1920:flags=lanczos,format=yuv420p","-c:v","libx264","-preset","medium","-crf","19",
+         "-c:a","aac","-b:a","192k","-t",str(duration),"-movflags","+faststart",str(mp4)])
+    # Fail the job if the output is not a valid vertical video with an audio stream.
+    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(mp4)],text=True))
+    streams=probe.get("streams",[])
+    if not any(x.get("codec_type")=="video" and x.get("width")==1080 and x.get("height")==1920 for x in streams): raise RuntimeError("Rendered video failed dimension validation")
+    if not any(x.get("codec_type")=="audio" for x in streams): raise RuntimeError("Rendered video has no audio")
+    (OUT/(slug+".txt")).write_text("SOURCE: "+story["link"]+"\nTITLE: "+story["title"]+"\nPUBLISHED: "+story["published"]+"\n\nSCRIPT:\n"+script,encoding="utf-8")
+    for p in frames.glob("*.png"): p.unlink()
+    frames.rmdir(); wav.unlink(missing_ok=True); music.unlink(missing_ok=True)
+    print("VIDEO_CREATED="+str(mp4)); print("SOURCE="+story["link"]); print("DURATION_SECONDS="+str(round(duration,1)))
+if __name__=="__main__": main()
