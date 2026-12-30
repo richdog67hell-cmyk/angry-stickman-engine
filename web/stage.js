@@ -9,7 +9,7 @@ function compile(story){
   S.scenes.forEach((sc,si)=>{
     sc.P={}; sc.A={}; sc.fx=[]; sc.cam=[];
     sc.props.forEach((p,i)=>{p.uid=si+'_'+i;p.scale=p.scale||1;sc.P[p.id]={...p,showAt:null,hideAt:null,runs:[],presses:[],scrolls:[],moves:[],broken:null,into:null,base:[p.x,p.y]};});
-    sc.actors.forEach((a,i)=>sc.A[a.id]={...a,home:a.x,color:a.color||[BLUE,RED,MINT][i%3],moves:[],gestures:[],emotions:[[sc.t0,a.face||'neutral']],jumps:[],free:sc.t0,facing:[[sc.t0,a.x>600?-1:1]]});
+    sc.actors.forEach((a,i)=>sc.A[a.id]={...a,home:a.x,color:a.color||[BLUE,RED,MINT][i%3],moves:[],gestures:[],emotions:[[sc.t0,a.face||'neutral']],jumps:[],rage:[],free:sc.t0,facing:[[sc.t0,a.x>600?-1:1]]});
     const beats=[...sc.beats].sort((a,b)=>a.t-b.t);
     for(const b of beats){ if(INTERACT.has(b.do)){const p=sc.P[b.target]; if(p){const h=size(p)[1]/2;p.base[1]=clamp(p.base[1],FLOOR-390,Math.min(FLOOR-230,FLOOR-h*.5));}} }
     const sfx=(t,n)=>S.events.push({t,sfx:n});
@@ -43,7 +43,7 @@ function compile(story){
         a.emotions.push([t,mood]);a.emotions.push([t+dur+.4,a.face||'neutral']);a.gestures.push({t0:t-.15,tc:t+.1,t1:t+dur,kind:e});
         if(e==='shocked'||e==='cheer')a.jumps.push([t,.45,e==='cheer'?90:55]);
         sfx(t,{shocked:'boing',cheer:'ding',facepalm:'thud',angry:'buzz',laugh:'pop'}[e]||'pop');
-      } else if(b.do==='jump'&&a){a.jumps.push([t,.55,130]);sfx(t,'boing');
+      } else if(b.do==='rage'&&a){a.rage.push([t,dur,b.level||1]);a.emotions.push([t,'angry']);sfx(t,'buzz');\n      } else if(b.do==='scream'&&a){a.rage.push([t,dur,b.level||1.25]);a.emotions.push([t,'angry']);a.gestures.push({t0:t-.12,tc:t,t1:t+dur,kind:'angry'});a.jumps.push([t,.5,35]);sfx(t,'boing');\n      } else if(b.do==='headgrow'&&a){a.rage.push([t,dur,b.level||1.4]);a.emotions.push([t,'angry']);sfx(t,'riser');\n      } else if(b.do==='steam'&&a){a.rage.push([t,dur,b.level||1]);sfx(t,'buzz');\n      } else if(b.do==='eye_pop'&&a){a.rage.push([t,dur,b.level||1.15]);a.emotions.push([t,'shocked']);sfx(t,'boing');\n      } else if(b.do==='shake'&&a){a.rage.push([t,dur,b.level||.8]);a.gestures.push({t0:t-.1,tc:t,t1:t+dur,kind:'angry'});sfx(t,'buzz');\n      } else if(b.do==='jump'&&a){a.jumps.push([t,.55,130]);sfx(t,'boing');
       } else if(b.do==='face'&&a){a.emotions.push([t,b.emotion||'neutral']);
       } else if(b.do==='show'&&p){p.showAt=t;sfx(t,'pop');
       } else if(b.do==='hide'&&p){p.hideAt=t;sfx(t,'swipe');
@@ -98,7 +98,7 @@ function actorPose(sc,a,t){
     breath:Math.sin(t*2.1+a.home)*2.5,blink:((t+a.home*.013)%3.4)<.11,mouth:{open:0,shape:'open'}};
   if(m){p.lean=p.face*(m.run?34:12);p.crouch=Math.abs(Math.sin(p.walk))*9;}
   for(const [t0,d,h] of a.jumps){const k=(t-t0)/d;if(k>0&&k<1)p.lift+=Math.sin(Math.PI*k)*h;if(k>-.35&&k<=0)p.crouch+=34*Math.sin(Math.PI*(1+k/.35));}
-  const sy=FLOOR-310-p.lift;
+  let heat=0;for(const [rt,rd,level] of a.rage){const q=clamp((t-rt)/.22)*clamp((rt+rd-t)/.32);heat=Math.max(heat,q*level);}\n  p.rage=heat;p.headScale=1+Math.min(.78,heat*.62);p.headRed=heat;p.shake=heat*Math.sin(t*38)*8;\n  const sy=FLOOR-310-p.lift;
   for(const g of a.gestures){
     if(t<g.t0||t>g.t1+.25)continue;
     const w=t<g.tc?ease((t-g.t0)/(g.tc-g.t0)):t>g.t1?1-ease((t-g.t1)/.25):1;
