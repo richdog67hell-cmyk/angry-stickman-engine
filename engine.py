@@ -105,8 +105,8 @@ def draw_bg(d,scene,t):
         xx=(i*190+int(t*90))%(W+220)-110
         d.line((xx,220,xx-260,H),fill=(22,42,61),width=3)
     # Fine HUD grid restricted to the outer edges.
-    for x in range(35,W,90): d.line((x,240,x,H-250),fill=(255,255,255,8),width=1)
-    for y in range(260,H-250,90): d.line((30,y,W-30,y),fill=(255,255,255,8),width=1)
+    for x in range(35,W,90): d.line((x,240,x,H-250),fill=(31,48,64),width=1)
+    for y in range(260,H-250,90): d.line((30,y,W-30,y),fill=(31,48,64),width=1)
     # Animated particles.
     for i in range(34):
         px=int((i*173+t*(28+i%4*12))%(W+40))-20
