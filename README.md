@@ -2,30 +2,26 @@
 
 Automated vertical tech-commentary video generator. GitHub Actions runs it twice daily and stores each MP4 plus its source/script as a downloadable workflow artifact.
 
-## Current production pipeline
+## Rendering pipeline
 
-- Reads technology and AI RSS feeds; skips Ask HN / Show HN / hiring posts and avoids previously used headlines.
-- Writes a structured commentary script with a hook, reported facts, practical breakdown, reality check and verdict.
-- Generates narration with the free Piper neural TTS voice (downloaded at runtime).
-- Renders 1080x1920 scenes with articulated stickman poses, distinct visual beats, technical props, animated backgrounds and timed speech cards.
-- Mixes narration with a generated electronic backing bed.
-- Uses ffprobe to fail the run if the MP4 is not 1080x1920 or has no audio.
-- Uploads the MP4 and script to the GitHub Actions run as an artifact for 14 days.
+- Reads AI and technology RSS feeds and selects a fresh story.
+- Generates a structured, sarcastic commentary script with source attribution.
+- Synthesizes narration using the free Piper neural voice.
+- Renders a 1080×1920 animated broadcast layout with an articulated stickman rig, animated facial features, blinking, gestural arm poses, weight shifts, technical infographics, moving HUD details, scene-specific palettes and kinetic captions.
+- Creates a rhythmic electronic backing bed and mixes it below the narration.
+- Validates the output with ffprobe before uploading the MP4 and matching script.
+- Uses GitHub Actions cache to carry used-story history between runs.
 
 ## Schedule
 
-The workflow runs at 04:30 UTC and 12:30 UTC, which is 10:00 and 18:00 India Standard Time. You can also start a manual run from the repository's **Actions** tab.
+The workflow runs at 04:30 UTC and 12:30 UTC (10:00 and 18:00 India Standard Time). A push to main also triggers a test render. Manual runs are available from the repository's Actions tab.
 
-## Where to find the videos
+## Artifacts
 
-Open the repository → **Actions** → select the latest **Generate Stickman Videos** run → scroll to **Artifacts** → download the ZIP. The MP4 and matching text script are inside.
+Open Actions → select the latest Generate Stickman Videos run → scroll to Artifacts → download the ZIP. It contains the MP4 and its source/script text file.
 
-## Free-tier notes
+## Cost and limitations
 
-The engine uses open-source Python packages, FFmpeg and a free Piper voice model. GitHub Actions minutes and artifact retention are subject to GitHub's current account limits. This workflow does not upload directly to YouTube, Instagram or TikTok.
+The renderer uses open-source Python packages, FFmpeg and a free Piper voice model. GitHub Actions minutes and artifact retention remain subject to GitHub account limits. The workflow does not publish directly to social platforms.
 
-## Quality status and limitations
-
-This is a substantial replacement of the original template-card renderer, but it is not yet a fully generative animation studio. The character and technical illustrations are procedural, the backing track is generated rather than professionally composed, and scripts use source excerpts plus editorial framing rather than independent LLM research. Always review factual claims and the rendered video before publishing.
-
-A successful workflow run confirms that the file rendered and passed basic technical checks; it does not prove that every joke, visual, pronunciation or factual statement is publication-ready.
+This is a procedural 2D motion-graphics renderer, not a full animation studio. It now has more deliberate character acting and scene design, but it does not yet have hand-animated frame-by-frame acting, phoneme-aligned lip sync, professionally recorded voice acting, licensed music/SFX, photoreal product footage, or an LLM research/editorial pipeline. A successful render only confirms technical validity; it is not a guarantee of publication-ready quality. Review the script, pronunciation, factual claims and finished video before publishing.
