@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: angry-stickman-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   generate:
@@ -66,7 +66,11 @@ jobs:
           node /tmp/rigby2d/bin/rigby.js autorig character/angry_stickman_unrigged.rigby \
             --out character/angry_stickman_rigged.rigby --facing front --meshes all --force
           node /tmp/rigby2d/bin/rigby.js rig character/angry_stickman_rigged.rigby
+          node /tmp/rigby2d/bin/rigby.js run character/angry_stickman_rigged.rigby --script character/author_animations.py --force
+          node /tmp/rigby2d/bin/rigby.js validate character/angry_stickman_rigged.rigby
           node /tmp/rigby2d/bin/rigby.js inspect character/angry_stickman_rigged.rigby
+          mkdir -p output/character
+          node /tmp/rigby2d/bin/rigby.js render character/angry_stickman_rigged.rigby --all --out output/character/ --format png --fps 24 --width 640 --height 960 --background none --engine chromium --allow-software --force
 
       - name: Restore story history
         uses: actions/cache/restore@v4
