@@ -1,8 +1,8 @@
 {
   "fps": 30,
-  "voice": "am_puck",
-  "voice_speed": 1.2,
-  "profanity": "heavy",
+  "voice": "am_fenrir",
+  "voice_speed": 1.28,
+  "profanity": "extreme",
   "target_words": [
     130,
     170
