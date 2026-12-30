@@ -69,14 +69,21 @@ def make_script(story):
     raw=re.sub(r"https?://\S+","",raw)
     raw=re.sub(r"\s+"," ",raw).strip()
     # Keep source-derived claims clearly attributed; never invent specifications.
-    excerpt=raw[:620].rsplit(" ",1)[0]
-    if len(raw)>620: excerpt+="..."
+    # Keep complete reported sentences; never leave narration ending mid-thought.
+    sentences=re.split(r"(?<=[.!?])\\s+",raw)
+    chosen=[]; used_chars=0
+    for sentence in sentences:
+        sentence=sentence.strip()
+        if not sentence: continue
+        if chosen and used_chars+len(sentence)>760: break
+        chosen.append(sentence); used_chars+=len(sentence)+1
+    excerpt=" ".join(chosen) or "The source does not provide enough detail to verify the announcement."
     return [
-      ("HOOK","STOP SCROLLING. Somebody just launched another shiny tech thing. Let's see if it's brilliant or expensive bullshit."),
+      ("HOOK","STOP SCROLLING. What the fuck did they just ship? Let's separate the actual story from the corporate smoke machine."),
       ("THE DROP",title+"."),
       ("THE FACTS","Here's what the actual reporting says. "+excerpt),
-      ("THE BREAKDOWN","Translation: the headline is the trailer. The useful bit is what this thing can really do, who gets access, and what you have to pay."),
-      ("NO BS","A demo running on a hand-picked example proves exactly one thing: somebody got a demo running. Where are the limits, the privacy details, and the boring real-world tests?"),
+      ("THE BREAKDOWN","Here's the useful distinction: what the report confirms, what it only alleges, and what the company has actually disclosed. Those are three different bloody things."),
+      ("NO BS","Don't turn one report into a bigger claim than the evidence supports. Check the scope, the dates, the affected users and the company's response. Hype merchants skip that bit."),
       ("VERDICT","Don't marry the launch hype. Try it on a real task, check the trade-offs, and keep it only if it saves time or does something genuinely useful."),
       ("OUTRO","That's the tech. Less worship, more evidence. Now get back to work.")
     ]
@@ -264,11 +271,11 @@ def draw_frame(t,duration,story,beats,timings,n,frames):
     cx=int(W/2+math.sin(t*.55)*24); cy=int(H/2+math.cos(t*.43)*20)
     # Main character changes screen position and scale with the shot.
     char_x=280 if scene in (0,2,5) else 310
-    char_y=850+int(18*math.sin(t*1.4))
+    char_y=650+int(18*math.sin(t*1.4))
     if scene in (0,2,5):
-        stickman(d,char_x,char_y,t,action,.93*push); tech_visual(d,scene,t)
+        stickman(d,char_x,char_y,t,action,.78*push); tech_visual(d,scene,t)
     else:
-        tech_visual(d,scene,t); stickman(d,char_x,char_y,t,action,.90*push)
+        tech_visual(d,scene,t); stickman(d,char_x,char_y,t,action,.76*push)
     # Kinetic lower-third caption panel.
     line=next((txt for a,b,txt in timings if a<=t<b),beats[-1][1])
     d.rounded_rectangle((42,1280,W-42,1710),radius=32,fill=(7,12,20),outline=(255,211,45),width=4)
