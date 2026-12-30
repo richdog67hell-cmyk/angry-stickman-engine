@@ -359,24 +359,44 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_path,word_times):
     d.text((54,48),"ANGRY TECH",font=font(27,True),fill=(28,29,30))
     d.text((W-245,54),f"FIELD NOTE  {scene+1:02d}/30",font=font(18,True),fill=(125,125,120))
     d.line((54,100,W-54,100),fill=(225,225,220),width=2)
-    # Kinetic one-line caption: fixed safe margins, active spoken word highlighted.
+    # Phrase-based rolling captions: each phrase replaces the previous one.
+    # Build short natural chunks (3-5 words), ending early at sentence punctuation.
+    caption_groups=[]; group=[]
+    for idx,item in enumerate(word_times):
+        group.append((idx,item))
+        token=item[2]
+        sentence_end=bool(re.search(r"""[.!?]["')\]]*$""",token))
+        if len(group)>=5 or (len(group)>=3 and sentence_end):
+            caption_groups.append(group); group=[]
+    if group: caption_groups.append(group)
+    active_group=None
     active_idx=0
-    for i,(a,b,word) in enumerate(word_times):
-        if a<=t<b: active_idx=i; break
-    window=word_times[max(0,active_idx-3):min(len(word_times),active_idx+5)]
-    words=[x[2] for x in window]
-    fs=43
-    while fs>27:
-        f=font(fs,True); total=sum(d.textlength(w+" ",font=f) for w in words)
-        if total<=W-112: break
+    for g in caption_groups:
+        if g[0][1][0] <= t < g[-1][1][1]:
+            active_group=g
+            for idx,item in g:
+                if item[0] <= t < item[1]:
+                    active_idx=idx
+                    break
+            break
+    if active_group is None:
+        active_group=caption_groups[-1] if t>=caption_groups[-1][-1][1][1] else caption_groups[0]
+        active_idx=active_group[-1][0] if t>=active_group[-1][1][1] else active_group[0][0]
+    words=[item[2] for _,item in active_group]
+    fs=54
+    while fs>34:
+        f=font(fs,True)
+        if sum(d.textlength(w+" ",font=f) for w in words)<=W-140: break
         fs-=1
-    f=font(fs,True); widths=[d.textlength(w+" ",font=f) for w in words]
-    x=(W-sum(widths))/2; y=170
-    for j,(w,ww) in enumerate(zip(words,widths)):
-        idx=max(0,active_idx-3)+j
+    f=font(fs,True)
+    widths=[d.textlength(w+" ",font=f) for w in words]
+    total=sum(widths); x=(W-total)/2
+    y=1510
+    for (idx,item),word,ww in zip(active_group,words,widths):
         if idx==active_idx:
-            d.rounded_rectangle((x-7,y-4,x+ww-5,y+fs+10),radius=8,fill=(255,211,45))
-        d.text((x,y),w,font=f,fill=(25,26,27)); x+=ww
+            d.rounded_rectangle((x-9,y-7,x+ww-8,y+fs+13),radius=8,fill=(255,211,45))
+        d.text((x,y),word,font=f,fill=(24,25,26))
+        x+=ww
     # Stage varies its composition each cut. The source hero image is a small evidence insert,
     # not the entire background repeated with arbitrary zooms.
     cx=540+int(math.sin(scene*1.3)*85); cy=850
