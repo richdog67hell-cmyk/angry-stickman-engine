@@ -418,37 +418,84 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times,ch
             d.rounded_rectangle((x-9,y-7,x+ww-8,y+fs+13),radius=8,fill=(255,211,45))
         d.text((x,y),word,font=f,fill=(24,25,26))
         x+=ww
-    # Topic imagery becomes the actual scene plate; typography and host are composited above it.
-    asset=Image.open(image_paths[(scene*7//3)%len(image_paths)]).convert("RGB")
-    aw,ah=asset.size
-    # A slow, scene-dependent camera move creates a different crop for each visual beat.
-    zoom=1.08+(scene%4)*0.055
-    cw=max(1,int(aw/zoom)); ch=max(1,int(ah/zoom))
-    fx=((scene*29)%100)/100; fy=((scene*47)%100)/100
-    left=int((aw-cw)*fx); top=int((ah-ch)*fy)
-    plate=asset.crop((left,top,left+cw,top+ch)).resize((W,1120),Image.Resampling.LANCZOS)
-    # Alternating editorial treatments: full-bleed cinematic plate, framed photo, and split collage.
-    if scene%3==0:
-        plate=plate.filter(ImageFilter.GaussianBlur(0.3))
-        im.paste(plate,(0,300))
-        shade=Image.new("RGBA",(W,1120),(8,12,18,74))
-        im.paste(shade,(0,300),shade)
-        d=ImageDraw.Draw(im)
-        d.text((58,350),"FIELD REPORT / "+str(scene+1).zfill(2),font=font(20,True),fill=(255,255,255))
-    elif scene%3==1:
-        im.paste(plate,(0,300))
-        d=ImageDraw.Draw(im)
-        d.rounded_rectangle((42,280,W-42,1430),radius=26,outline=(28,29,30),width=4)
+    # Animated vector motion-graphics stage. No article photos or static image plates.
+    # Each shot has continuous object motion, camera drift, moving connectors and kinetic labels.
+    local=(t*30/max(duration,.1))-scene
+    phase=max(0.0,min(1.0,local))
+    smooth=phase*phase*(3-2*phase)
+    beat_color=[(38,135,180),(245,157,48),(130,92,190),(42,155,119),(220,91,72)][scene%5]
+    ink=(25,29,34); muted=(222,226,225)
+    # Parallax technical grid drifts continuously to make the frame feel alive.
+    drift=int((t*34)%72)
+    for gx in range(-72+drift,W+72,72):
+        d.line((gx,260,gx-80,1435),fill=(239,240,237),width=2)
+    for gy in range(300,1450,72):
+        yy=int(gy+math.sin(t*1.7+gy*.012)*5)
+        d.line((35,yy,W-35,yy),fill=(243,243,240),width=1)
+    # A topic-aware visual vocabulary, drawn as original vector artwork.
+    title=(story.get("title","").lower()+" "+story.get("summary","").lower())
+    if any(k in title for k in ("chip","gpu","processor","silicon","computer")): motif="chip"
+    elif any(k in title for k in ("robot","agent","model","ai","artificial intelligence")): motif="brain"
+    elif any(k in title for k in ("phone","app","device","screen")): motif="device"
+    elif any(k in title for k in ("cloud","data","server","internet")): motif="cloud"
+    else: motif=["chip","brain","device","cloud","network"][scene%5]
+    cx=W//2; cy=830
+    bob=math.sin(t*3.6+scene*.7)*18
+    scale=1.0+0.045*math.sin(t*2.2+scene)
+    rr=int(190*scale)
+    # Rotating orbital rings, moving nodes and a pulsing centre make every shot animated.
+    d.ellipse((cx-rr-38,cy-rr-38+bob,cx+rr+38,cy+rr+38+bob),outline=beat_color,width=8)
+    angle=t*1.55+scene*.43
+    nx=cx+int(math.cos(angle)*(rr+38)); ny=cy+int(math.sin(angle)*(rr+38))+int(bob)
+    d.ellipse((nx-17,ny-17,nx+17,ny+17),fill=(255,205,53),outline=ink,width=4)
+    d.ellipse((cx-rr,cy-rr+bob,cx+rr,cy+rr+bob),outline=(195,201,201),width=3)
+    # Distinct animated centrepiece for the story's subject.
+    if motif=="chip":
+        side=int(230*scale); x0=cx-side//2; y0=int(cy-side//2+bob)
+        d.rounded_rectangle((x0,y0,x0+side,y0+side),radius=28,fill=beat_color,outline=ink,width=8)
+        d.rounded_rectangle((x0+45,y0+45,x0+side-45,y0+side-45),radius=18,fill=(250,249,245),outline=ink,width=5)
+        d.text((cx-47,y0+side//2-25),"AI",font=font(62,True),fill=ink)
+        for q in range(7):
+            p=int((t*90+q*37)%230)
+            d.line((x0-38,y0+25+q*30,x0,y0+25+q*30),fill=ink,width=7)
+            d.line((x0+side,y0+25+q*30,x0+side+38,y0+25+q*30),fill=ink,width=7)
+    elif motif=="brain":
+        pulse=int(12+8*(.5+.5*math.sin(t*5)))
+        d.ellipse((cx-145-pulse,cy-130-pulse+bob,cx+145+pulse,cy+130+pulse+bob),fill=beat_color,outline=ink,width=8)
+        for q in range(5):
+            yy=cy-80+q*40+int(math.sin(t*4+q)*12)+int(bob)
+            d.arc((cx-95,yy-35,cx+95,yy+35),0,180,fill=(255,255,255),width=7)
+        d.ellipse((cx-28,cy-28+bob,cx+28,cy+28+bob),fill=(255,211,45),outline=ink,width=4)
+    elif motif=="device":
+        dx=int(math.sin(t*1.8)*28); dy=int(bob)
+        d.rounded_rectangle((cx-142+dx,cy-230+dy,cx+142+dx,cy+230+dy),radius=38,fill=ink)
+        d.rounded_rectangle((cx-124+dx,cy-210+dy,cx+124+dx,cy+210+dy),radius=25,fill=(250,249,245))
+        for q in range(4):
+            yy=cy-140+q*75+int(math.sin(t*3+q)*8)+dy
+            d.rounded_rectangle((cx-85+dx,yy,cx+85+dx,yy+38),radius=12,fill=beat_color)
+    elif motif=="cloud":
+        dx=int(math.sin(t*1.4)*35); dy=int(bob)
+        for ox,oy,rad in [(-100,10,88),(-20,-65,112),(85,-8,94)]:
+            d.ellipse((cx+ox-rad+dx,cy+oy-rad+dy,cx+ox+rad+dx,cy+oy+rad+dy),fill=beat_color,outline=ink,width=7)
+        d.rounded_rectangle((cx-160+dx,cy+8+dy,cx+160+dx,cy+112+dy),radius=42,fill=beat_color,outline=ink,width=7)
+        for q in range(3):
+            yy=cy+150+q*44+int(math.sin(t*4+q)*13)
+            d.line((cx-110,yy,cx+110,yy),fill=beat_color,width=8)
     else:
-        # Magazine-like collage with two crops of the same real asset, not generic vector filler.
-        im.paste(plate.resize((W,760),Image.Resampling.LANCZOS),(0,330))
-        detail=asset.crop((int(aw*.18),int(ah*.12),int(aw*.82),int(ah*.88)))
-        detail.thumbnail((460,440))
-        card=Image.new("RGB",(500,480),(255,255,250))
-        card.paste(detail,((500-detail.width)//2,(480-detail.height)//2))
-        im.paste(card,(W-540,900))
-        d=ImageDraw.Draw(im)
-        d.rectangle((W-540,900,W-40,1380),outline=(28,29,30),width=4)
+        for q in range(6):
+            a=t*1.2+q*math.tau/6
+            px=cx+int(math.cos(a)*160); py=cy+int(math.sin(a)*145)+int(bob)
+            d.ellipse((px-30,py-30,px+30,py+30),fill=beat_color,outline=ink,width=5)
+            d.line((cx,cy,px,py),fill=ink,width=5)
+    # Kinetic callout bars slide in and out on every cut.
+    bar_w=int(330*smooth)
+    d.rounded_rectangle((cx-bar_w//2,1115,cx+bar_w//2,1178),radius=18,fill=beat_color)
+    d.text((cx-110+int((1-smooth)*80),1128),["NEW TECH","HOW IT WORKS","THE SYSTEM","THE NUMBERS","THE CATCH"][scene%5],
+           font=font(24,True),fill=(255,255,255))
+    # Scene transition wipe: a narrow accent strip travels across the stage at cut boundaries.
+    wipe=int((1-phase)*W)
+    if phase<.12:
+        d.rectangle((wipe,265,min(W,wipe+22),1450),fill=beat_color)
     # Play a rendered skeletal performance clip. Character frames are authored and
     # rendered by Rigby2D; no procedural limb posing is used in the video compositor.
     beat_index=0
@@ -603,14 +650,14 @@ def main():
     wav=OUT/(slug+".wav"); mp4=OUT/(slug+".mp4"); frames=OUT/(slug+"_frames"); frames.mkdir()
     piper_voice(script,wav)
     duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(wav)],text=True).strip())+.3
-    image_paths=download_story_assets(story,slug)
+    image_paths=[]
     character_frames=load_character_frames(OUT/"character")
     word_times=estimate_word_times(script,duration)
     weights=[max(1,len(x[1].split())) for x in beats]; total=sum(weights); timings=[]; cur=0
     for (_,line),weight in zip(beats,weights):
         end=cur+duration*weight/total; timings.append((cur,end,line)); cur=end
     for n in range(math.ceil(duration*FPS)):
-        draw_frame(n/FPS,duration,story,beats,timings,n,frames,image_paths,word_times,character_frames)
+        draw_frame(n/FPS,duration,story,beats,timings,n,frames,[],word_times,character_frames)
     # Rhythmic original electronic bed: sub pulse, kick-like thump and filtered noise hats.
     # It is deliberately ducked under narration; no flat continuous test-tone drone.
     music=OUT/(slug+"_bed.wav")
