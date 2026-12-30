@@ -96,7 +96,7 @@ def _gemini_scene(text, api_key, voice):
 
 def _kokoro_scene(k, text, cfg):
     chunks = []
-    for phrase in re.split(r"(?<=[.!?;:,])\\s+", text.strip()):
+    for phrase in re.split(r"(?<=[.!?;:,])\s+", text.strip()):
         if not phrase:
             continue
         a, sr = k.create(phrase, voice=cfg["voice"], speed=cfg["voice_speed"], lang="en-us")
@@ -145,9 +145,9 @@ def narrate(board, cfg, model_dir, fps):
         weights = []
         if use_gemini:
             # Timing is estimated proportionally within the generated scene clip.
-            weights = [max(1, len(re.sub(r"[^\\w'$%.]", "", token))) for token in tokens]
+            weights = [max(1, len(re.sub(r"[^\w'$%.]", "", token))) for token in tokens]
         else:
-            weights = [max(1, len(k.tokenizer.phonemize(re.sub(r"[^\\w'$%.]", "", token) or "a", "en-us"))) for token in tokens]
+            weights = [max(1, len(k.tokenizer.phonemize(re.sub(r"[^\w'$%.]", "", token) or "a", "en-us"))) for token in tokens]
         span = len(clip) / SR
         cursor = clock
         total = sum(weights) or 1
