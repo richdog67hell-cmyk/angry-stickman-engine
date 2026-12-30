@@ -461,6 +461,8 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times,ch
         "HOOK":"rant","THE DROP":"point","THE FACTS":"talk",
         "THE BREAKDOWN":"talk","NO BS":"point","VERDICT":"talk","OUTRO":"react"
     }.get(beat_name,"idle")
+    if scene % 6 == 0:
+        clip_name="walk"
     clip=character_frames.get(clip_name) or character_frames.get("idle")
     if not clip:
         raise RuntimeError("Rigby2D character frames missing for "+clip_name)
@@ -479,8 +481,15 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times,ch
         target_w=max(1,int(actor.width*target_h/actor.height))
         actor=actor.resize((target_w,target_h),Image.Resampling.LANCZOS)
         # Feet land on the same stage baseline; no airborne presenter placement.
-        actor_x=70 if scene%2==0 else W-target_w-70
+        if clip_name=="walk":
+            beat_start,beat_end,_=timings[beat_index]
+            progress=max(0.0,min(1.0,(t-beat_start)/max(.01,beat_end-beat_start)))
+            actor_x=int(-target_w*.15+progress*(W-target_w*.7))
+        else:
+            actor_x=70 if scene%2==0 else W-target_w-70
         actor_y=1405-target_h
+        d=ImageDraw.Draw(im)
+        d.ellipse((actor_x+target_w*.18,1400,actor_x+target_w*.84,1420),fill=(215,216,210))
         im.paste(actor,(actor_x,actor_y),actor)
     # Rotating hand-lettered scene tag gives each cut a readable editorial beat.
     tags=["THE CLAIM","THE MACHINE","THE RECEIPT","THE CATCH","THE TEST","THE MONEY","THE DETAIL","THE RISK","THE RESULT","THE REALITY"]
