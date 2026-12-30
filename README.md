@@ -1,33 +1,31 @@
 # Angry Stickman Engine
 
-A free, scheduled short-video generator for an angry stickman who explains AI tools and new technology.
+Automated vertical tech-commentary video generator. GitHub Actions runs it twice daily and stores each MP4 plus its source/script as a downloadable workflow artifact.
 
-## What it does
-- Runs twice daily from GitHub Actions (10:00 and 18:00 India time).
-- Reads public technology RSS feeds.
-- Selects a fresh story and builds a short, punchy explainer script.
-- Generates speech locally with `espeak-ng`.
-- Draws animated stickman scenes with Pillow and renders vertical MP4 with FFmpeg.
-- Uploads each MP4 as a GitHub Actions artifact and publishes it as a GitHub Release asset.
+## Current production pipeline
 
-## Cost and limitations
-The code uses free/open-source software and GitHub-hosted runners. GitHub Actions has usage limits depending on account and repository visibility. This version does not call a paid AI API: scripts are template-generated from RSS headlines and summaries. It is a reliable free baseline, not a fully generative LLM newsroom.
+- Reads technology and AI RSS feeds; skips Ask HN / Show HN / hiring posts and avoids previously used headlines.
+- Writes a structured commentary script with a hook, reported facts, practical breakdown, reality check and verdict.
+- Generates narration with the free Piper neural TTS voice (downloaded at runtime).
+- Renders 1080x1920 scenes with articulated stickman poses, distinct visual beats, technical props, animated backgrounds and timed speech cards.
+- Mixes narration with a generated electronic backing bed.
+- Uses ffprobe to fail the run if the MP4 is not 1080x1920 or has no audio.
+- Uploads the MP4 and script to the GitHub Actions run as an artifact for 14 days.
 
-## Setup
-1. Create a **public** GitHub repository named `angry-stickman-engine` (public repositories generally provide the simplest free Actions usage).
-2. Upload/push all files in this folder to the repository's default branch.
-3. In **Settings → Actions → General**, allow GitHub Actions.
-4. In **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions** so the workflow can publish Releases.
-5. Open **Actions**, enable the workflow if prompted, then choose **Run workflow** to test it.
-6. The scheduled workflow produces one video per run. Runs are scheduled at 04:30 and 12:30 UTC (10:00 and 18:00 IST).
+## Schedule
 
-## Output
-MP4s are attached to a GitHub Release named `daily-videos` and are also uploaded as workflow artifacts. Download them from the repository's **Releases** or the completed workflow run.
+The workflow runs at 04:30 UTC and 12:30 UTC, which is 10:00 and 18:00 India Standard Time. You can also start a manual run from the repository's **Actions** tab.
 
-## Customization
-Edit `config.json` to change the RSS feeds, video duration, voice speed, and channel name.
+## Where to find the videos
 
-## Important
-- RSS feeds can occasionally be unavailable or publish duplicate stories.
-- The workflow does not auto-upload to YouTube, Instagram, or TikTok; those platforms require account credentials and separate integration.
-- Review generated facts before publishing. RSS-derived summaries are intentionally cautious and may need editorial checking.
+Open the repository → **Actions** → select the latest **Generate Stickman Videos** run → scroll to **Artifacts** → download the ZIP. The MP4 and matching text script are inside.
+
+## Free-tier notes
+
+The engine uses open-source Python packages, FFmpeg and a free Piper voice model. GitHub Actions minutes and artifact retention are subject to GitHub's current account limits. This workflow does not upload directly to YouTube, Instagram or TikTok.
+
+## Quality status and limitations
+
+This is a substantial replacement of the original template-card renderer, but it is not yet a fully generative animation studio. The character and technical illustrations are procedural, the backing track is generated rather than professionally composed, and scripts use source excerpts plus editorial framing rather than independent LLM research. Always review factual claims and the rendered video before publishing.
+
+A successful workflow run confirms that the file rendered and passed basic technical checks; it does not prove that every joke, visual, pronunciation or factual statement is publication-ready.
