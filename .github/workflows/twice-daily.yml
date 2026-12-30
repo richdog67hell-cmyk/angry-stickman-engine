@@ -49,8 +49,22 @@ jobs:
           test -s /tmp/voice.onnx
           test -s /tmp/voice.onnx.json
 
+      - name: Restore story history
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: stickman-story-history-${{ github.run_id }}
+          restore-keys: |
+            stickman-story-history-
+
       - name: Generate and validate video
         run: python engine.py
+
+      - name: Save story history
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: stickman-story-history-${{ github.run_id }}
 
       - name: Upload MP4 and script
         uses: actions/upload-artifact@v4
