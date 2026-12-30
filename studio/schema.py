@@ -67,8 +67,8 @@ def validate(board, source=None, strict=True):
         if not text:
             bad("empty narration"); continue
         # Require strong profanity in every spoken sentence.
-        sentences = [x.strip() for x in re.split(r"(?<=[.!?])\\s+", text) if x.strip()]
-        strong = re.compile(r"\\b(fuck(?:ing|ed|er|ers)?|shit|bullshit|motherfuck(?:er|ing|ed)?)\\b", re.I)
+        sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
+        strong = re.compile(r"\b(fuck(?:ing|ed|er|ers)?|shit|bullshit|motherfuck(?:er|ing|ed)?)\\b", re.I)
         for sentence in sentences:
             if not strong.search(sentence):
                 bad("every narration sentence needs strong fuck-level profanity: " + sentence[:90])
