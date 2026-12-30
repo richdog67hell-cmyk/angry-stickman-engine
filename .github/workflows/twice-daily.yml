@@ -49,6 +49,25 @@ jobs:
           test -s /tmp/voice.onnx
           test -s /tmp/voice.onnx.json
 
+      - name: Set up Node for Rigby2D skeletal animation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Rigby2D open-source animation toolchain
+        run: |
+          git clone --depth 1 --branch develop https://github.com/jaisurya-dev-art/rigby2d.git /tmp/rigby2d
+          npm ci --prefix /tmp/rigby2d
+          npx --prefix /tmp/rigby2d playwright install --with-deps chromium
+
+      - name: Build and AutoRig the original character
+        run: |
+          python character/build_art.py
+          node /tmp/rigby2d/bin/rigby.js autorig character/angry_stickman_unrigged.rigby \
+            --out character/angry_stickman_rigged.rigby --facing front --meshes all --force
+          node /tmp/rigby2d/bin/rigby.js rig character/angry_stickman_rigged.rigby
+          node /tmp/rigby2d/bin/rigby.js inspect character/angry_stickman_rigged.rigby
+
       - name: Restore story history
         uses: actions/cache/restore@v4
         with:
