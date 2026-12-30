@@ -54,7 +54,7 @@ def fetch_story():
                 if len(title)>18 and link and not re.search(r"ask hn|who is hiring|show hn",title,re.I):
                     key=hashlib.sha1(title.lower().encode()).hexdigest()
                     items.append({"title":title,"summary":summary[:1600],"link":link,"key":key,
-                                  "published":clean(e.get("published",""))})
+                                  "published":clean(e.get("published","")), "media":[x.get("url") for x in (e.get("media_content") or []) if x.get("url")]+[x.get("href") for x in (e.get("links") or []) if x.get("rel")=="enclosure" and x.get("href")]})
         except Exception as ex: print("FEED_WARNING",url,str(ex)[:180])
     fresh=[x for x in items if x["key"] not in used]
     if not fresh: raise RuntimeError("No fresh qualifying stories found; refusing to recycle a headline.")
@@ -250,47 +250,68 @@ def fit_story_image(path,scene,t):
     crop=crop.resize((900,980),Image.Resampling.LANCZOS)
     return crop
 
-def draw_character(d,cx,cy,t,pose=0,scale=1.0):
-    """Hand-drawn editorial host: bold outline, warm torso, expressive gestures."""
-    s=scale; bob=math.sin(t*5.2)*7*s; x=cx+math.sin(t*1.7)*9*s; y=cy+bob
-    outline=(24,24,24); skin=(244,205,174); shirt=(244,145,45)
-    # soft ground shadow
-    d.ellipse((x-125*s,y+455*s,x+125*s,y+490*s),fill=(225,225,220))
-    # legs, knees and feet
-    hip=(x,y+265*s); step=math.sin(t*3.1)*22*s
-    lk=(x-42*s+step,y+350*s); rk=(x+42*s-step,y+350*s)
-    lf=(x-68*s+step,y+455*s); rf=(x+68*s-step,y+455*s)
-    d.line((hip,lk,lf),fill=outline,width=max(4,int(9*s)),joint="curve")
-    d.line((hip,rk,rf),fill=outline,width=max(4,int(9*s)),joint="curve")
-    d.line((lf[0]-10*s,lf[1],lf[0]+35*s,lf[1]),fill=outline,width=max(4,int(9*s)))
-    d.line((rf[0]-10*s,rf[1],rf[0]+35*s,rf[1]),fill=outline,width=max(4,int(9*s)))
-    # torso and neck
-    d.rounded_rectangle((x-55*s,y+75*s,x+55*s,y+280*s),radius=int(35*s),fill=shirt,outline=outline,width=max(4,int(8*s)))
-    d.line((x,y+58*s,x,y+86*s),fill=outline,width=max(4,int(8*s)))
-    # arms change gesture every cut and move continuously
-    sway=math.sin(t*4.5)*18*s
-    poses=[
-      ((x-95*s,y+145*s),(x-135*s,y+250*s),(x+95*s,y+145*s),(x+140*s,y+245*s)),
-      ((x-95*s,y+145*s),(x-160*s,y+75*s),(x+95*s,y+145*s),(x+165*s,y+65*s)),
-      ((x-95*s,y+145*s),(x-160*s,y+220*s),(x+95*s,y+145*s),(x+165*s,y+25*s)),
-      ((x-95*s,y+145*s),(x-145*s,y+45*s),(x+95*s,y+145*s),(x+150*s,y+230*s)),
-    ]
-    le,lh,re,rh=poses[pose%4]
-    lh=(lh[0],lh[1]+sway); rh=(rh[0],rh[1]-sway)
-    for elbow,hand in ((le,lh),(re,rh)):
-        d.line(((x-42*s,y+105*s),elbow,hand),fill=outline,width=max(4,int(10*s)),joint="curve")
-        d.ellipse((hand[0]-9*s,hand[1]-9*s,hand[0]+9*s,hand[1]+9*s),fill=skin,outline=outline,width=max(2,int(3*s)))
-    # head, ears, eyes, brows and mouth
-    d.ellipse((x-66*s,y-62*s,x+66*s,y+70*s),fill=skin,outline=outline,width=max(4,int(8*s)))
-    d.ellipse((x-78*s,y-5*s,x-61*s,y+22*s),fill=skin,outline=outline,width=max(2,int(4*s)))
-    d.ellipse((x+61*s,y-5*s,x+78*s,y+22*s),fill=skin,outline=outline,width=max(2,int(4*s)))
-    look=math.sin(t*1.8)*4*s
-    for ex in (x-27*s,x+27*s):
-        d.ellipse((ex-6*s+look,y+1*s,ex+6*s+look,y+16*s),fill=outline)
-    d.line((x-42*s,y-22*s,x-14*s,y-14*s),fill=outline,width=max(3,int(7*s)))
-    d.line((x+14*s,y-14*s,x+42*s,y-22*s),fill=outline,width=max(3,int(7*s)))
-    mouth=8*s+9*s*(.5+.5*math.sin(t*14))
-    d.arc((x-16*s,y+27*s-mouth/2,x+16*s,y+27*s+mouth/2),0,180,fill=outline,width=max(2,int(4*s)))
+def draw_character(d,cx,cy,t,pose=0,scale=1.0,travel=0.0):
+    """Expressive 2D character with a continuous walk/run cycle and grounded foot contacts."""
+    s=scale
+    # Continuous travel path, with acceleration/deceleration at each scene beat.
+    phase=(t*0.82+travel)%1.0
+    ease=phase*phase*(3-2*phase)
+    x=cx+math.sin(t*1.15+travel*5)*115*s
+    y=cy+math.sin(t*2.3+travel*3)*5*s
+    stride=math.sin(t*7.2+travel*8)
+    stride2=math.sin(t*7.2+travel*8+math.pi)
+    airborne=max(0,math.sin(t*7.2+travel*8))**2*15*s
+    lean=math.sin(t*1.6+pose)*13*s + (18*s if pose%4==1 else 0)
+    x+=lean
+    # Ground contact shadow changes with body lift; feet remain anchored to the floor.
+    d.ellipse((x-115*s,y+570*s-airborne,x+115*s,y+600*s-airborne),fill=(210,211,207))
+    hip=(x,y+330*s-airborne)
+    shoulder=(x+lean*.25,y+145*s-airborne)
+    head=(x+lean*.5,y+25*s-airborne)
+    # Walking gait: alternating hip, knee and ankle positions with opposite arm swing.
+    leg_amp=68*s
+    lfoot=(x-38*s+leg_amp*stride,y+575*s-airborne)
+    rfoot=(x+38*s+leg_amp*stride2,y+575*s-airborne)
+    lknee=(x-48*s+leg_amp*.52*stride,y+455*s-airborne+abs(stride)*22*s)
+    rknee=(x+48*s+leg_amp*.52*stride2,y+455*s-airborne+abs(stride2)*22*s)
+    # Back leg first, then front leg; thick limbs with rounded joints.
+    for knee,foot in ((rknee,rfoot),(lknee,lfoot)):
+        d.line((hip,knee,foot),fill=(24,25,27),width=max(5,int(18*s)),joint="curve")
+        d.ellipse((knee[0]-10*s,knee[1]-10*s,knee[0]+10*s,knee[1]+10*s),fill=(244,205,174),outline=(24,25,27),width=max(2,int(3*s)))
+        d.line((foot[0]-18*s,foot[1],foot[0]+40*s,foot[1]),fill=(24,25,27),width=max(5,int(13*s)))
+    # Torso rotates subtly with the gait and gesture.
+    torso_lean=math.sin(t*7.2+travel*8)*7*s
+    d.line((shoulder,(x+torso_lean,y+245*s-airborne),hip),fill=(244,145,45),width=max(16,int(52*s)))
+    d.ellipse((shoulder[0]-28*s,shoulder[1]-25*s,shoulder[0]+28*s,shoulder[1]+25*s),fill=(244,145,45),outline=(24,25,27),width=max(3,int(5*s)))
+    # Arms counter-swing naturally; gestures become more pronounced on emphasis beats.
+    arm_swing=math.sin(t*7.2+travel*8+math.pi)*62*s
+    gesture=(pose%4)
+    left_sh=(shoulder[0]-22*s,shoulder[1]+12*s); right_sh=(shoulder[0]+22*s,shoulder[1]+12*s)
+    left_el=(x-92*s+arm_swing*.45,y+245*s-airborne)
+    right_el=(x+92*s-arm_swing*.45,y+245*s-airborne)
+    left_hand=(x-112*s+arm_swing,y+335*s-airborne)
+    right_hand=(x+112*s-arm_swing,y+335*s-airborne)
+    if gesture==1:
+        right_el=(x+95*s,y+95*s-airborne); right_hand=(x+170*s,y-30*s-airborne)
+    elif gesture==2:
+        left_el=(x-105*s,y+110*s-airborne); left_hand=(x-20*s,y+5*s-airborne)
+    elif gesture==3:
+        left_hand=(x-155*s,y+75*s-airborne); right_hand=(x+155*s,y+75*s-airborne)
+    for sh,el,hand in ((left_sh,left_el,left_hand),(right_sh,right_el,right_hand)):
+        d.line((sh,el,hand),fill=(24,25,27),width=max(5,int(17*s)),joint="curve")
+        d.ellipse((el[0]-11*s,el[1]-11*s,el[0]+11*s,el[1]+11*s),fill=(244,205,174),outline=(24,25,27),width=max(2,int(3*s)))
+        d.ellipse((hand[0]-13*s,hand[1]-13*s,hand[0]+13*s,hand[1]+13*s),fill=(244,205,174),outline=(24,25,27),width=max(2,int(3*s)))
+    # Head and face: head bob, gaze direction, brow angles and mouth shape.
+    hx,hy=head
+    d.line((shoulder,(hx,hy+65*s)),fill=(24,25,27),width=max(4,int(10*s)))
+    d.ellipse((hx-62*s,hy-62*s,hx+62*s,hy+62*s),fill=(244,205,174),outline=(24,25,27),width=max(4,int(8*s)))
+    gaze=math.sin(t*1.4)*5*s
+    for ex in (hx-24*s,hx+24*s):
+        d.ellipse((ex-6*s+gaze,hy-5*s,ex+6*s+gaze,hy+11*s),fill=(24,25,27))
+    d.line((hx-43*s,hy-28*s,hx-13*s,hy-19*s),fill=(24,25,27),width=max(3,int(7*s)))
+    d.line((hx+13*s,hy-19*s,hx+43*s,hy-28*s),fill=(24,25,27),width=max(3,int(7*s)))
+    mouth=9*s+13*s*(.5+.5*math.sin(t*11))
+    d.ellipse((hx-12*s,hy+24*s-mouth/2,hx+12*s,hy+24*s+mouth/2),fill=(24,25,27))
 
 def draw_prop(d,kind,cx,cy,t,scale=1.0):
     """Distinct, topic-neutral editorial props; deliberately varied per cut."""
@@ -398,7 +419,7 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
         d.text((x,y),word,font=f,fill=(24,25,26))
         x+=ww
     # Topic imagery becomes the actual scene plate; typography and host are composited above it.
-    asset=Image.open(image_paths[scene%len(image_paths)]).convert("RGB")
+    asset=Image.open(image_paths[(scene*7//3)%len(image_paths)]).convert("RGB")
     aw,ah=asset.size
     # A slow, scene-dependent camera move creates a different crop for each visual beat.
     zoom=1.08+(scene%4)*0.055
@@ -431,9 +452,9 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
     # Animated character is staged as a presenter, with a different scale and side on each cut.
     d=ImageDraw.Draw(im)
     if scene%2==0:
-        draw_character(d,190,1010,t,scene%4,.62)
+        draw_character(d,190,930,t,scene%4,.78,scene/30)
     else:
-        draw_character(d,875,1010,t,(scene+1)%4,.62)
+        draw_character(d,875,930,t,(scene+1)%4,.78,scene/30)
     # Rotating hand-lettered scene tag gives each cut a readable editorial beat.
     tags=["THE CLAIM","THE MACHINE","THE RECEIPT","THE CATCH","THE TEST","THE MONEY","THE DETAIL","THE RISK","THE RESULT","THE REALITY"]
     tag=tags[scene%len(tags)]
@@ -445,52 +466,72 @@ def draw_frame(t,duration,story,beats,timings,n,frames,image_paths,word_times):
     im.save(frames/("%06d.png"%n))
 
 def download_story_assets(story,slug):
-    """Collect a small, topic-specific visual library from the article and Wikimedia Commons."""
-    assets=[]; credits=[]
+    """Build a genuinely multi-image visual library from RSS, article markup and Commons."""
+    assets=[]; credits=[]; fingerprints=set()
     def save(url,credit):
-        if len(assets)>=8 or not url: return
+        if len(assets)>=12 or not url: return
         try:
-            r=requests.get(url,timeout=18,headers={"User-Agent":"AngryStickmanExplainer/1.0 (visual research)"})
-            if not r.ok or not r.headers.get("content-type","").startswith("image/") or len(r.content)<18000: return
+            r=requests.get(url,timeout=16,headers={"User-Agent":"Mozilla/5.0 AngryStickman/2.0"})
+            if not r.ok or not r.headers.get("content-type","").startswith("image/") or len(r.content)<14000: return
+            digest=hashlib.sha1(r.content).hexdigest()
+            if digest in fingerprints: return
             p=OUT/(slug+"_visual_"+str(len(assets)+1)+".jpg")
             p.write_bytes(r.content)
-            im=Image.open(p); im.verify()
-            im=Image.open(p)
-            if im.width<500 or im.height<300: p.unlink(missing_ok=True); return
+            im=Image.open(p).convert("RGB")
+            if im.width<420 or im.height<260 or im.width/im.height>4.5 or im.height/im.width>4.5:
+                p.unlink(missing_ok=True); return
+            # Reject near-identical duplicates using a coarse perceptual signature.
+            tiny=im.resize((8,8)).convert("L")
+            sig=tuple(1 if v>sum(tiny.getdata())/64 else 0 for v in tiny.getdata())
+            if sig in fingerprints: p.unlink(missing_ok=True); return
+            fingerprints.add(digest); fingerprints.add(sig)
             assets.append(p); credits.append(credit)
-        except Exception as ex:
-            print("ASSET_WARNING",str(ex)[:120])
-    # The article's own lead image is the primary evidence image.
+        except Exception as ex: print("ASSET_WARNING",str(ex)[:120])
+    # RSS media and enclosure URLs are frequently more reliable than article scraping.
+    for url in story.get("media",[]): save(url,"RSS media: "+url)
     try:
         page=requests.get(story["link"],timeout=18,headers={"User-Agent":"Mozilla/5.0"})
         if page.ok:
-            m=re.search(r"""<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)""",page.text,re.I)
-            if not m: m=re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image""",page.text,re.I)
-            if m: save(html.unescape(m.group(1)), "Article lead image: "+story["link"])
+            text=page.text
+            patterns=[
+              r"""<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)""",
+              r"""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image""",
+              r"""<img[^>]+(?:src|data-src)=["']([^"']+)"""
+            ]
+            for pattern in patterns:
+                for match in re.finditer(pattern,text,re.I):
+                    url=html.unescape(match.group(1))
+                    if url.startswith("//"): url="https:"+url
+                    if url.startswith("http"): save(url,"Article image: "+story["link"])
+                    if len(assets)>=5: break
+                if len(assets)>=5: break
     except Exception as ex: print("IMAGE_PAGE_WARNING",str(ex)[:150])
-    # Add genuinely topic-related visual references, not arbitrary stock icons.
-    terms=re.findall(r"[A-Za-z0-9]{3,}",story["title"])
-    stop={"this","that","with","from","into","what","when","could","would","about","after","before","their","there","they","have","your","will","than"}
-    query=" ".join(x for x in terms if x.lower() not in stop)[:110]
-    try:
-        api=requests.get("https://commons.wikimedia.org/w/api.php",params={
-            "action":"query","generator":"search","gsrsearch":query,"gsrnamespace":6,
-            "gsrlimit":24,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400,
-            "format":"json"
-        },timeout=20,headers={"User-Agent":"AngryStickmanExplainer/1.0 (topic visual retrieval)"})
-        data=api.json()
-        pages=list(data.get("query",{}).get("pages",{}).values())
-        for item in pages:
-            info=(item.get("imageinfo") or [{}])[0]
-            url=info.get("thumburl") or info.get("url")
-            meta=info.get("extmetadata") or {}
-            artist=clean(meta.get("Artist",{}).get("value","Wikimedia contributor"))
-            license_name=clean(meta.get("LicenseShortName",{}).get("value","License not stated"))
-            source=info.get("descriptionurl","")
-            if url: save(url,f"Wikimedia Commons: {item.get('title','')}; {artist}; {license_name}; {source}")
-            if len(assets)>=8: break
-    except Exception as ex: print("COMMONS_WARNING",str(ex)[:180])
-    if not assets: raise RuntimeError("No usable topic-specific visual assets could be retrieved.")
+    # Search multiple short, discriminative topic queries rather than one long title.
+    tokens=[x for x in re.findall(r"[A-Za-z0-9]{3,}",story["title"]+" "+story.get("summary","")) if x.lower() not in {"this","that","with","from","into","what","when","could","would","about","after","before","their","there","they","have","your","will","than","says","said"}]
+    queries=[]
+    for i in range(min(5,max(1,len(tokens)-1))):
+        q=" ".join(tokens[i:i+3])
+        if len(q)>5 and q not in queries: queries.append(q)
+    for query in queries:
+        try:
+            api=requests.get("https://commons.wikimedia.org/w/api.php",params={
+                "action":"query","generator":"search","gsrsearch":query,"gsrnamespace":6,
+                "gsrlimit":18,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400,"format":"json"
+            },timeout=18,headers={"User-Agent":"AngryStickman/2.0 (topic asset retrieval)"})
+            pages=list(api.json().get("query",{}).get("pages",{}).values())
+            for item in pages:
+                info=(item.get("imageinfo") or [{}])[0]
+                url=info.get("thumburl") or info.get("url")
+                meta=info.get("extmetadata") or {}
+                artist=clean(meta.get("Artist",{}).get("value","Wikimedia contributor"))
+                license_name=clean(meta.get("LicenseShortName",{}).get("value","License not stated"))
+                source=info.get("descriptionurl","")
+                save(url,f"Wikimedia Commons: {item.get('title','')}; {artist}; {license_name}; {source}")
+                if len(assets)>=12: break
+        except Exception as ex: print("COMMONS_WARNING",str(ex)[:140])
+        if len(assets)>=12: break
+    if len(assets)<4:
+        raise RuntimeError(f"Only {len(assets)} distinct topic images found. Refusing to fake scene variety with repeated crops.")
     (OUT/(slug+"_visual_credits.txt")).write_text("\n".join(credits),encoding="utf-8")
     print("VISUAL_ASSETS="+str(len(assets)))
     return assets
