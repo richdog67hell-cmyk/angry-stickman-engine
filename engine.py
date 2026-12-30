@@ -2,6 +2,7 @@ import datetime as dt
 import hashlib, html, json, math, os, random, re, subprocess, textwrap
 from pathlib import Path
 import feedparser
+import requests
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT=Path(__file__).parent
@@ -70,7 +71,7 @@ def make_script(story):
     raw=re.sub(r"\s+"," ",raw).strip()
     # Keep source-derived claims clearly attributed; never invent specifications.
     # Keep complete reported sentences; never leave narration ending mid-thought.
-    sentences=re.split(r"(?<=[.!?])\\s+",raw)
+    sentences=re.split(r"(?<=[.!?])\s+",raw)
     chosen=[]; used_chars=0
     for sentence in sentences:
         sentence=sentence.strip()
@@ -326,7 +327,7 @@ def download_story_image(story,slug):
     raise RuntimeError("Could not retrieve a genuine article image; refusing to substitute generic stock graphics.")
 
 def estimate_word_times(script,duration):
-    words=re.findall(r"\\S+",script)
+    words=re.findall(r"\S+",script)
     # Approximate spoken duration by syllabic character weight; keeps highlighting moving with narration.
     weights=[max(1,len(re.sub(r"[^a-zA-Z0-9]","",w))**0.72) for w in words]
     total=sum(weights); cursor=0.0; out=[]
