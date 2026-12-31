@@ -1,5 +1,5 @@
 """Headless Chromium draws each frame; ffmpeg encodes. Frames can be split across processes."""
-import base64, json, re, subprocess, urllib.parse, urllib.request
+import base64, json, subprocess
 from multiprocessing import Process
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -15,27 +15,6 @@ def html():
     js = "\n".join((ROOT / "web" / f).read_text() for f in ("rig.js", "props.js", "sets.js", "stage.js", "fx.js"))
     return f"<!doctype html><meta charset=utf-8><style>{faces}html,body{{margin:0;width:1080px;height:1920px;overflow:hidden}}svg{{display:block}}</style><body></body><script>{js}</script>"
 
-def icons():
-    """Fetch the 3D artwork once and cache it. A missing picture is skipped, never fatal."""
-    src = (ROOT / "web/fx.js").read_text()
-    names = re.findall(r"'([A-Z][a-z ]+)':'", src) + ["Angry face", "Collision", "Exploding head", "Fire"]
-    cache, out = ROOT / "models/icons", {}
-    cache.mkdir(parents=True, exist_ok=True)
-    for name in dict.fromkeys(names):
-        slug = name.lower().replace(" ", "_")
-        f = cache / f"{slug}.png"
-        if not f.exists():
-            url = ("https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
-                   f"{urllib.parse.quote(name)}/3D/{slug}_3d.png")
-            try:
-                data = urllib.request.urlopen(url, timeout=30).read()
-                tmp = cache / f"{slug}.{id(data)}.part"
-                tmp.write_bytes(data); tmp.replace(f)
-            except Exception as e:
-                print(f"artwork skipped: {name} ({e})"); continue
-        out[name] = "data:image/png;base64," + base64.b64encode(f.read_bytes()).decode()
-    return out
-
 class Stage:
     def __init__(self, story):
         self.story = story
@@ -48,7 +27,6 @@ class Stage:
         self.page.set_content(html())
         self.page.evaluate("async()=>{await Promise.all([document.fonts.load('40px Display'),document.fonts.load('800 40px Body')])}")
         if errors: raise RuntimeError(errors[0])
-        self.page.evaluate("async m=>{window.ICONS=m;await Promise.all(Object.values(m).map(u=>{const i=new Image();i.src=u;return i.decode();}))}", icons())
         self.events = self.page.evaluate("s=>window.compile(s)", self.story)
         return self
     def shot(self, t, **kw):
