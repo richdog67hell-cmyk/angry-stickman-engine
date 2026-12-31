@@ -13,6 +13,8 @@ def metadata_for(video):
     source = data.get("source")
     caption = f"{title}\n\n{narration[:1800]}\n\n#AI #Technology #TechNews #Shorts"
     if source: caption += f"\nSource: {source}"
+    credit = "\nIcons: Streamline (CC BY 4.0) https://streamlinehq.com"
+    caption = caption[:2200 - len(credit)] + credit
     return title, caption[:2200]
 
 def youtube_upload(video, title, description):

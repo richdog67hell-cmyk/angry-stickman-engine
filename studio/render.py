@@ -12,7 +12,7 @@ def html():
         data = base64.b64encode((ROOT / "assets/fonts" / file).read_bytes()).decode()
         faces += f"@font-face{{font-family:{name};src:url(data:font/ttf;base64,{data});font-weight:100 1000}}"
     faces += "@font-face{font-family:Mono;src:local('DejaVu Sans Mono')}"
-    js = "\n".join((ROOT / "web" / f).read_text() for f in ("rig.js", "props.js", "sets.js", "stage.js", "fx.js"))
+    js = "\n".join((ROOT / "web" / f).read_text() for f in ("rig.js", "props.js", "art.js", "sets.js", "stage.js", "fx.js"))
     return f"<!doctype html><meta charset=utf-8><style>{faces}html,body{{margin:0;width:1080px;height:1920px;overflow:hidden}}svg{{display:block}}</style><body></body><script>{js}</script>"
 
 class Stage:

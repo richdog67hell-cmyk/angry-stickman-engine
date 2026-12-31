@@ -39,9 +39,22 @@ function screen(t){
 }
 
 const baseCamera=camera, baseCompile=window.compile;
-window.compile=story=>{const events=baseCompile(story);PLAN=plan();for(const s of PLAN.screens)events.push({t:s.t-.3,sfx:'whoosh'});return events;};
+window.compile=story=>{for(const sc of story.scenes){sc.edit=(sc.camera||[]).filter(c=>c.shot).sort((a,b)=>a.t-b.t);sc.camera=(sc.camera||[]).filter(c=>!c.shot);}
+  const events=baseCompile(story);PLAN=plan();for(const sc of S.scenes)for(const c of sc.edit)if(c.sfx)events.push({t:c.t,sfx:c.sfx});for(const s of PLAN.screens)events.push({t:s.t-.3,sfx:'whoosh'});return events;};
 // Hard cut between framings every phrase or two, with a slow push inside each shot.
 camera=(sc,t)=>{
+  const cut=sc.edit.findLast(c=>c.t<=t);
+  if(cut){
+    const since=t-cut.t, hx=sc.posA(Object.values(sc.A)[0],t), p=sc.P[cut.target];
+    let x=540,y=860,z=1;
+    if(cut.shot==='medium'){x=lerp(540,hx,.4);z=1.14;}
+    else if(cut.shot==='host'){x=hx+150;y=FLOOR-400;z=1.32;}
+    else if(cut.shot==='extreme'){x=hx+40;y=FLOOR-430;z=1.75;}
+    else if(cut.shot==='prop'&&p){[x,y]=sc.posP(p,t);z=1.35;}
+    z*=1+.05*clamp(since/2)+.05*(1-ease(since/.2));
+    const half=540/(z*1.07);
+    return [clamp(x,half-60,1140-half),y,z];
+  }
   let [x,y,z]=baseCamera(sc,t);
   let n=-1;for(const c of PLAN.cuts){if(c>t)break;n++;}
   const since=t-(n<0?sc.t0:PLAN.cuts[n]), shot=(n+4)%4, hx=sc.posA(Object.values(sc.A)[0],t);

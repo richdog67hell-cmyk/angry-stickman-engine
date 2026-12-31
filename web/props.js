@@ -1,7 +1,7 @@
 // Every prop is drawn around (0,0) and responds to state driven by beats: press, scroll, run, broken, count.
 const BOX={phone:[230,420],browser:[520,360],button:[300,110],server:[220,380],database:[220,300],cloud:[340,220],
  neural_net:[560,420],chip:[260,260],robot:[240,300],barrier:[90,440],document:[240,320],chart:[420,320],building:[280,380],
- box:[190,170],terminal:[500,320],bubble:[420,170],magnifier:[240,260],money:[260,180],lock:[200,250],counter:[440,220],card:[440,200],custom:[400,400]};
+ box:[190,170],terminal:[500,320],bubble:[420,170],magnifier:[240,260],money:[260,180],lock:[200,250],counter:[440,220],card:[440,200],custom:[400,400],laptop:[520,360],asset:[340,340]};
 const T=(x,y,s,size=34,fill=INK,font='Body',anchor='middle')=>`<text x="${x}" y="${y}" font-family="${font}" font-weight="700" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
 const R=(x,y,w,h,r,fill,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${INK}" stroke-width="8" ${extra}/>`;
 const fit=(s,w,max)=>Math.min(max,Math.floor(w/Math.max(1,String(s).length*.56)));

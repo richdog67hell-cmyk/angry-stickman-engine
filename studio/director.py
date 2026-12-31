@@ -19,6 +19,7 @@ Canvas is 1080x1920. Floor is y=1340, the host is about 500 tall. Keep wide prop
 Objects the host taps, swipes, grabs, carries or pushes sit at y 950-1100.
 type "custom" draws your own illustration: svg is plain shapes (path, rect, circle, ellipse, line, polygon) centred on 0,0 within -200..200, thick #17181C outlines, flat fills. Use it whenever the story needs an object the list lacks (a car, rocket, headset, brain...).
 Direction rules:
+- You have a library of 1000 drawn objects. For anything beyond the basic types use {"type":"asset","name":"2 or 3 plain search words"}, for example "piggy bank", "hacker laptop", "shopping cart". Prefer it over "card" and "custom", and use different ones in every scene.
 - Every spoken beat must be directed: actor performance, prop reaction, camera intent, or purposeful visual gag. Use 3–6 well-timed actor/prop beats per scene, with anticipation, action, follow-through and recovery.\n- Stage the host as a performer, not a talking sticker: vary body poses, facial expressions, eye-lines, hand gestures, locomotion and reactions.\n- Use the new comedy animation vocabulary selectively and specifically; no repeated idle shaking.\n- Each scene SHOWS its idea as a demonstration: cause, then visible effect. Never decorate. A request that fails gets rejected at a barrier; data movement is sent between machines; an acquisition is a merge; typing happens in a terminal.
 - Choose props and actions from what the sentence says. No two scenes staged the same way. Do not repeat a set in consecutive scenes.
 - 6 to 9 scenes, 4 to 7 beats each, spread across the narration. The host interacts physically in most scenes, but one or two may be pure diagram.
@@ -60,12 +61,12 @@ def call(cfg, contents):
                 time.sleep(15 * (attempt + 1))
     raise RuntimeError("Gemini failed after retries across configured models: " + "; ".join(errors))
 
-def direct(cfg, story):
+def direct(cfg, story, brief=""):
     prompt = GUIDE % {"sets": schema.SETS, "props": schema.PROPS, "emotions": schema.EMOTIONS,
                       "actor": schema.ACTOR_VERBS, "target": schema.TARGET_VERBS, "pair": schema.PAIR_VERBS,
                       "low": cfg["target_words"][0], "high": cfg["target_words"][1], "profanity": cfg["profanity"]}
     source = story["title"] + "\n" + story["text"]
-    contents = [{"role": "user", "parts": [{"text": prompt + "\n\nARTICLE:\n" + source}]}]
+    contents = [{"role": "user", "parts": [{"text": prompt + "\n\n" + brief + "\n\nARTICLE:\n" + source}]}]
     for _ in range(3):
         board = call(cfg, contents)
         errors, board = schema.validate(board, source, require_profanity=True)

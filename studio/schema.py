@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 SETS = ["studio", "office", "server_room", "city", "lab", "space"]
 PROPS = ["phone", "browser", "button", "server", "database", "cloud", "neural_net", "chip", "robot", "barrier",
-         "document", "chart", "building", "box", "terminal", "bubble", "magnifier", "money", "lock", "counter", "card", "custom"]
+         "document", "chart", "building", "box", "terminal", "bubble", "magnifier", "money", "lock", "counter", "card", "custom", "laptop", "asset"]
 ACTOR_VERBS = ["walk", "run", "react", "jump", "face", "rage", "scream", "headgrow", "steam", "eye_pop", "shake", "dance", "moonwalk", "slip", "fall", "roll", "spin", "dab", "flex", "squat", "stomp", "kick", "punch_air", "windup", "recoil", "stagger", "tremble", "sob", "ugly_cry", "gasp", "gasp_choke", "sneeze", "cough", "vomit", "faint", "wake", "peek", "sneak", "sprint", "celebrate", "mic_drop"]
 TARGET_VERBS = ["point", "present", "tap", "swipe", "grab", "carry", "push", "show", "hide", "highlight",
                 "activate", "count", "type", "break", "explode", "transform", "stamp"]
@@ -36,7 +36,7 @@ def find_phrase(narration, phrase):
     return None
 
 SIZE = dict(zip(PROPS, [(230,420),(520,360),(300,110),(220,380),(220,300),(340,220),(560,420),(260,260),(240,300),(90,440),
-    (240,320),(420,320),(280,380),(190,170),(500,320),(420,170),(240,260),(260,180),(200,250),(440,220),(440,200),(400,400)]))
+    (240,320),(420,320),(280,380),(190,170),(500,320),(420,170),(240,260),(260,180),(200,250),(440,220),(440,200),(400,400),(520,360),(340,340)]))
 
 def overlaps(props, beats):
     """Pairs of props that would sit on top of each other (ones meant to collide are exempt)."""
