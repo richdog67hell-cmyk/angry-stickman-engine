@@ -151,6 +151,12 @@ function actorPose(sc,a,t){
   }
   return p;
 }
+function fury(p,t){
+  let r=0;for(const w of S.words){const k=clamp((t-w.t0+.15)/.25)*(1-clamp((t-w.t1-.25)/.3));if(k>0)r=Math.max(r,k*(w.rage===2?1:.25));}
+  const h=Math.max(p.rage||0,r);
+  p.rage=h;p.headRed=h;p.headScale=1+Math.min(.78,h*.62);p.shake=h*Math.sin(t*38)*8;
+  if(r>.6){p.emotion='angry';p.lean+=p.face*16*r;}
+}
 function talking(p,t){
   const i=Math.floor(t*S.fps), o=S.env[i]||0; if(o<.06)return;
   const w=S.words.find(w=>t>=w.t0&&t<w.t1); let shape='open';
@@ -228,7 +234,7 @@ function frame(t){
     world+=`<g transform="translate(${x+shake} ${y}) scale(${p.scale*k*(1-st.press*.04)})">${(PROPS[d.type]||PROPS.card)(d,st)}</g>`;
   }
   const actors=Object.values(sc.A);
-  actors.forEach((a,i)=>{const p=actorPose(sc,a,t);if(i===0)talking(p,t);world+=drawActor(p);});
+  actors.forEach((a,i)=>{const p=actorPose(sc,a,t);if(i===0){fury(p,t);talking(p,t);}world+=drawActor(p);});
   world+=effects(sc,t);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><rect width="1080" height="1920" fill="#fff"/>
   <g transform="translate(540 910) scale(${z*1.07}) translate(${-cx} ${-cy})">${world}</g>
