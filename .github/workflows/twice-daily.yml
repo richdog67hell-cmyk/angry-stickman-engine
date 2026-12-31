@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       demo:
-        description: "Render the built-in demo (no API key needed)"
+        description: "Render the built-in demo (no API key needed; never publishes)"
         type: boolean
         default: false
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,6 +39,21 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python make.py --workers 3 ${{ inputs.demo && '--board examples/demo.json' || '' }}
+      - name: Publish to YouTube Shorts and Instagram Reels
+        if: github.event_name != 'push' && !inputs.demo
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY: ${{ vars.YOUTUBE_PRIVACY || 'public' }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_GRAPH_VERSION: v27.0
+        run: |
+          for video in output/*.mp4; do
+            [ -f "$video" ] || continue
+            python -m studio.publish "$video"
+          done
       - uses: actions/cache/save@v4
         if: github.event_name != 'push' && !inputs.demo
         with: {path: state.json, key: "history-${{ github.run_id }}"}
