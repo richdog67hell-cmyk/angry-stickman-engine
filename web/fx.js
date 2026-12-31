@@ -1,63 +1,55 @@
-// Extra visual energy on top of the choreography: punch-in cuts, 3D artwork pop-ins and full-screen cutaways.
-// Artwork: Microsoft Fluent Emoji (MIT licence).
-const ICON_WORDS={ 'Mobile phone':'phone phones app apps iphone android whatsapp call', 'Money bag':'money price prices pay paid cost salary rupees dollars cash bank free',
- 'Briefcase':'job jobs work office company boss hire', 'Locked':'privacy private password secure security lock', 'Police car light':'warning scam scams danger risk alert fraud',
- 'Robot':'ai robot bot chatbot machine', 'Fire':'huge massive insane crazy wild hot', 'Eyes':'watch watching see look check spying', 'Brain':'think brain smart learn learns',
- 'Graduation cap':'student students school college exam study', 'Camera':'camera photo photos picture video videos', 'Globe with meridians':'internet world online web google',
- 'Alarm clock':'now today time soon minutes second', 'Shield':'safe safety protect protection', 'Magnifying glass tilted left':'search find verify truth',
- 'Laptop':'computer laptop software', 'Speech balloon':'chat message messages say says question answer', 'Red question mark':'why how what', 'Cross mark':'wrong never no ban banned fake',
- 'Rocket':'new launch launched launches faster fast', 'Battery':'battery charge power', 'Automobile':'car cars drive driving', 'Red heart':'health love doctor' };
-const RAGE_ICONS=['Angry face','Collision','Exploding head','Fire'];
-const BURSTS=['#FFD100','#F0533D','#2456E6','#12A579','#8B5CF6'];
-const iconFor=w=>{const k=w.toLowerCase().replace(/[^a-z]/g,'');return Object.keys(ICON_WORDS).find(n=>ICON_WORDS[n].split(' ').includes(k));};
+// Phrase-level punch cuts, plus the real product screen on an animated 3D phone.
 let PLAN=null;
-
 function plan(){
-  const P={cuts:[],pops:[],full:[]};
-  let last=0,lastFull=-3,lastPop=-3,n=0;
-  for(const g of S.groups){const t=g[0].t0;if(t-last>=1.3){P.cuts.push(t);last=t;}}
-  for(const w of S.words){
-    const t=w.t0; if(t<1)continue;
-    let name=iconFor(w.w); const loud=w.rage===2||/!/.test(w.w);
-    if(t-lastFull>=6&&(name||loud)){ name=name||RAGE_ICONS[n%4]; P.full.push({t,name,word:w.w.replace(/[^\w'%$-]/g,''),i:n++}); lastFull=t; lastPop=t; }
-    else if(name&&t-lastPop>=2.2){P.pops.push({t,name,i:n++});lastPop=t;}
+  const P={cuts:[],screens:[]}; let last=0;
+  for(const g of S.groups){const t=g[0].t0;if(t-last>=1.6){P.cuts.push(t);last=t;}}
+  if(!S.shot)return P;
+  const clean=w=>w.toLowerCase().replace(/[^a-z0-9]/g,''), names=S.shot.name.split(/\s+/).map(clean).filter(w=>w.length>2);
+  // exactly when the product is named; if it rarely is, also the opening line and the middle
+  const when=S.words.filter(w=>names.includes(clean(w.w).replace(/s$/,''))).map(w=>w.t0);
+  for(const t of [...when,.5,S.duration*.45,S.duration*.75]){
+    if(P.screens.length>=4)break;
+    const start=S.words.reduce((best,w)=>Math.abs(w.t0-t)<Math.abs(best-t)?w.t0:best,S.words[0].t0);
+    if(P.screens.every(s=>Math.abs(s.t-start)>6)&&start<S.duration-3)P.screens.push({t:start,d:3.2});
   }
+  P.screens.sort((a,b)=>a.t-b.t).forEach((s,i)=>s.i=i);
   return P;
 }
-const img=(name,x,y,s,rot=0)=>window.ICONS&&window.ICONS[name]?`<image href="${window.ICONS[name]}" x="${-s/2}" y="${-s/2}" width="${s}" height="${s}" transform="translate(${x} ${y}) rotate(${rot})"/>`:'';
-
-function burst(t,f){
-  const k=(t-f.t)/1.05; if(k<0||k>=1||!window.ICONS||!window.ICONS[f.name])return '';
-  const col=BURSTS[f.i%BURSTS.length]; let s=`<rect width="1080" height="1920" fill="${col}"/>`;
-  for(let i=0;i<16;i++){const a=i/16*6.283+t*.7,b=a+.17;s+=`<path d="M540 860L${540+Math.cos(a)*1800} ${860+Math.sin(a)*1800}L${540+Math.cos(b)*1800} ${860+Math.sin(b)*1800}Z" fill="#fff" opacity=".18"/>`;}
-  const z=back(k*4)*(1+k*.22), shake=k<.35?Math.sin(t*80)*18*(1-k/.35):0;
-  s+=`<g transform="translate(${540+shake} 820) scale(${z})">${img(f.name,0,0,640,Math.sin(t*9)*5)}</g>`;
-  const size=Math.min(210,980/(f.word.length*.52));
-  s+=`<g transform="translate(540 1290) rotate(-4) scale(${back(k*3.5)})"><text text-anchor="middle" font-family="Display" font-size="${size}" fill="#fff" stroke="#17181C" stroke-width="22" paint-order="stroke">${esc(f.word.toUpperCase())}</text></g>`;
-  if(k<.1)s+=`<rect width="1080" height="1920" fill="#fff" opacity="${1-k*10}"/>`;
-  return s;
+function screen(t){
+  const lead=.14, s=PLAN.screens.find(s=>t>=s.t-lead&&t<s.t+s.d); if(!s)return '';
+  const u=t-(s.t-lead), k=clamp(u/s.d), enter=ease(u/.22), side=s.i%2?-1:1;
+  const W=600,H=930, imgH=S.shot.height*W/860, travel=Math.max(0,imgH-H);
+  const from=travel*[0,.3,.55,.15][s.i%4], scroll=Math.min(travel,from+ease((k-.25)/.7)*Math.min(520,travel-from));
+  const ry=side*lerp(34,9,ease(u/1.1))-side*k*14, rx=lerp(14,4,ease(u/.9)), zoom=lerp(.86,1,enter)+.07*ease((k-.55)/.45);
+  const slab=Array.from({length:14},(_,i)=>`<div style="position:absolute;inset:-18px;border-radius:70px;background:#2b2f3a;transform:translateZ(${-i*3-2}px)"></div>`).join('');
+  const phone=`<div style="position:absolute;left:${(1080-W)/2+side*70}px;top:75px;width:${W}px;height:${H}px;transform-style:preserve-3d;transform:translateY(${(1-enter)*160}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${zoom});opacity:${enter}">
+    <div style="position:absolute;inset:-18px;border-radius:70px;box-shadow:${-side*60}px 70px 90px rgba(0,0,0,.35);transform:translateZ(-46px)"></div>${slab}
+    <div style="position:absolute;inset:-18px;border-radius:70px;background:#17181C;transform:translateZ(0)"></div>
+    <div style="position:absolute;inset:0;border-radius:54px;overflow:hidden;background:#fff;transform:translateZ(2px)">
+      <img src="${S.shot.data}" style="width:${W}px;display:block;transform:translateY(${-scroll}px)">
+      <div style="position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.22) 48%,transparent 58%);transform:translateX(${lerp(-700,700,k)}px)"></div></div>
+    <div style="position:absolute;left:50%;margin-left:-70px;top:14px;width:140px;height:34px;border-radius:20px;background:#17181C;transform:translateZ(5px)"></div>
+    <div style="position:absolute;left:${side>0?-50:W-280}px;top:-26px;padding:14px 30px;border-radius:40px;background:#FFD100;border:6px solid #17181C;font:800 34px Body;white-space:nowrap;transform:translateZ(110px)">${esc(S.shot.host)}</div></div>`;
+  // the presenter stays in the shot and points at the screen
+  const sc=S.scenes.findLast(x=>x.t0<=t)||S.scenes[0], a=Object.values(sc.A)[0], p=actorPose(sc,a,t); fury(p,t); talking(p,t);
+  const hx=side>0?150:930; Object.assign(p,{x:hx,floor:FLOOR,face:side,lift:0,crouch:0,lean:side*14,walk:null,point:side>0?1:0,look:[side,-.4]});
+  p.hands=[null,null]; p.hands[side>0?1:0]=[hx+side*230,FLOOR-430+Math.sin(u*9)*10];
+  return `<div style="position:absolute;left:0;top:340px;width:1080px;height:1105px;overflow:hidden;perspective:1800px;background:radial-gradient(circle at 50% 45%,#dfe7ff,#8fa4ee)">${phone}</div>
+    <svg width="1080" height="1920" style="position:absolute;left:0;top:0;pointer-events:none"><g transform="translate(${hx} 1440) scale(.82) translate(${-hx} ${-FLOOR})">${drawActor(p)}</g></svg>`;
 }
-function sticker(t,p){
-  const u=t-p.t; if(u<0||u>1.5)return '';
-  const side=p.i%2?1:-1, k=back(u/.25)*(u>1.25?1-(u-1.25)*4:1);
-  return `<g transform="translate(${540+side*330} ${560+Math.sin(u*5)*14}) scale(${Math.max(0,k)})"><circle r="150" fill="#fff" stroke="#17181C" stroke-width="10"/>${img(p.name,0,0,220,side*8*Math.sin(u*7))}</g>`;
-}
 
-const baseCamera=camera, baseCaptions=captions, baseCompile=window.compile;
-window.compile=story=>{const events=baseCompile(story);PLAN=plan();
-  for(const f of PLAN.full)events.push({t:f.t,sfx:'boom'}); for(const p of PLAN.pops)events.push({t:p.t,sfx:'pop'}); return events;};
-
+const baseCamera=camera, baseCompile=window.compile;
+window.compile=story=>{const events=baseCompile(story);PLAN=plan();for(const s of PLAN.screens)events.push({t:s.t-.3,sfx:'whoosh'});return events;};
 // Hard cut between framings every phrase or two, with a slow push inside each shot.
 camera=(sc,t)=>{
   let [x,y,z]=baseCamera(sc,t);
   let n=-1;for(const c of PLAN.cuts){if(c>t)break;n++;}
-  const since=t-(n<0?sc.t0:PLAN.cuts[n]), shot=(n+4)%4;
-  const host=Object.values(sc.A)[0], hx=sc.posA(host,t);
-  if(shot===1){x=hx+170;y=FLOOR-400;z*=1.45;}
-  else if(shot===2){const p=Object.values(sc.P).find(p=>p.showAt===null||t>=p.showAt);if(p){const [px,py]=sc.posP(p,t);x=lerp(x,px,.8);y=lerp(y,py,.6);}z*=1.3;}
-  else if(shot===3){x=lerp(x,hx,.4);z*=1.14;}
-  z*=1+.05*clamp(since/2)+.07*(1-ease(since/.2));
+  const since=t-(n<0?sc.t0:PLAN.cuts[n]), shot=(n+4)%4, hx=sc.posA(Object.values(sc.A)[0],t);
+  if(shot===1){x=hx+170;y=FLOOR-400;z*=1.3;}
+  else if(shot===2){const p=Object.values(sc.P).find(p=>p.showAt===null||t>=p.showAt);if(p){const [px,py]=sc.posP(p,t);x=lerp(x,px,.7);y=lerp(y,py,.5);}z*=1.2;}
+  else if(shot===3){x=lerp(x,hx,.4);z*=1.1;}
+  z*=1+.05*clamp(since/2)+.05*(1-ease(since/.2));
   const half=540/(z*1.07);
-  return [clamp(x,half-60,1140-half),y,z];
+  return [clamp(x,half-30,1110-half),y,z];
 };
-captions=t=>PLAN.pops.map(p=>sticker(t,p)).join('')+PLAN.full.map(f=>burst(t,f)).join('')+baseCaptions(t);
+window.draw=t=>{document.body.innerHTML=frame(t)+screen(t);};
