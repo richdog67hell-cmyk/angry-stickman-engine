@@ -24,9 +24,12 @@ Direction rules:
 - Choose props and actions from what the sentence says. No two scenes staged the same way. Do not repeat a set in consecutive scenes.
 - 6 to 9 scenes, 4 to 7 beats each, spread across the narration. The host interacts physically in most scenes, but one or two may be pure diagram.
 Writing rules:
-- The audience is the general public with no tech background. Use everyday words. No jargon (no "tokens", "parameters", "benchmarks", "inference"); if a technical idea is unavoidable, explain it with a daily-life comparison.
-- Open with how this hits the viewer ("Your phone...", "Your job..."), then what happened. Every scene answers "why should I care?".
-- Include one concrete thing the viewer can do, check or watch out for. State benefits and risks only as strongly as the article supports; if it is not available in India or not launched yet, and the article says so, say that.
+- The audience is the general public with no tech background. Assume the viewer does not know tech companies, industry terminology or technical history. Use everyday words and explain the product or feature immediately.
+- Keep the subject LIGHT, CURRENT and CONSUMER-FACING: new releases, app updates, new features, creative tools, useful websites, interesting gadgets and surprising things people can try. Do not turn a simple launch or update into a deep industry explainer.
+- Explain what the thing is, what is new, what it can do, why it is interesting or useful, who can access it and any important limitation. Mention the company only when needed to identify the product.
+- Avoid deep dives into company strategy, business models, funding, corporate rivalries, technical architecture, developer details and abstract industry trends.
+- Open with the most surprising or useful part of the release/update/tool, not a company introduction. Every scene answers "what is new and why is this interesting?".
+- Include one concrete thing the viewer can try, check or watch out for when relevant. State availability and benefits only as strongly as the article supports; if it is not available in India or not launched yet, say so.
 - %(low)s to %(high)s words total. Short spoken sentences. Open on the most surprising concrete fact, not a greeting.
 - Say what changes for a real person, and what is still unproven. Give one clear opinion.
 - EVERY SINGLE SENTENCE must contain at least one strong profanity of fuck-level intensity: fuck, fucking, fucked, bullshit, or equally strong. No mild substitutes and no profanity-free sentences. Keep it natural and varied.\n- The host is furious, loud, impatient, sarcastic and disrespectful toward the viewer's mistaken assumptions. He must sound like an angry cartoon man yelling at the camera, not a calm teacher reading a textbook. Use short punchy sentences, interruptions, rhetorical questions, shouted words and dramatic pauses.\n- Direct profanity at absurd products, situations or bad assumptions, never protected groups or private people. No slurs, threats or unsupported claims.
