@@ -4,7 +4,7 @@ python make.py --board examples/demo.json        render a hand-written storyboar
 python make.py --board X.json --stills 8         quick PNG-style check frames instead of a video"""
 import argparse, json, shutil, tempfile, time
 from pathlib import Path
-from studio import library, audio, director, render, research, schema, shots, voice, creative
+from studio import modeler, library, audio, director, render, research, schema, shots, voice, creative
 
 ROOT = Path(__file__).parent
 
@@ -31,6 +31,7 @@ def main():
     speech, words, env = voice.narrate(board, cfg, args.models, cfg["fps"])
     data = {"scenes": board["scenes"], "words": words, "env": env, "fps": cfg["fps"], "duration": len(speech) / voice.SR}
     data["shot"] = shots.capture(cfg, story, board)
+    data["objects"] = [] if args.board else modeler.make(cfg, board, words)
     with render.Stage(data) as stage:
         events = stage.events
         if args.stills:
